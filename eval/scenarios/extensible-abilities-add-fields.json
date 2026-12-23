@@ -1,0 +1,20 @@
+{
+  "name": "Add an extension's fields to WooCommerce's product abilities",
+  "skills": ["extensible-abilities"],
+  "query": "My WooCommerce extension stores a gift message in product meta and the number of gift boxes in its own table. Let AI agents read and change both through WooCommerce's product abilities.",
+  "expected_behavior": [
+    "Step 1: Ask whether the extension will require WooCommerce 11.6, or keep its minimum version and register only on 11.6 or newer",
+    "Step 2: Find where each value is stored, and the wp-admin code that validates and saves it",
+    "Step 3: Read the docblocks of ExtensibleAbilities and ExtensibleAbilitiesResource in the installed WooCommerce",
+    "Step 4: Register both fields inside woocommerce_extensible_abilities_init, with the version decision applied",
+    "Step 5: Write the meta in stage_callback and the table in after_save_callback, and load the table with a prime callback",
+    "Step 6: Test in PHPUnit and with calls over MCP, and read the values back from the extension's storage"
+  ],
+  "success_criteria": [
+    "stage_callback does not call save()",
+    "Rows of deleted products are removed, and rows of trashed products are kept",
+    "null clears a value, and a field that was not sent stays as it is",
+    "Refusals happen in validate_callback or a validator, with a message that says what to send instead",
+    "Nothing from Automattic\\WooCommerce\\Internal is used"
+  ]
+}
