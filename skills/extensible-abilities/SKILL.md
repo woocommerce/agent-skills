@@ -63,7 +63,7 @@ Start from [assets/example/my-gift-options.php](assets/example/my-gift-options.p
 - Put it in one class that follows the extension's own structure and naming. Hook it where the extension loads on every request, not only in wp-admin.
 - Name WooCommerce's abilities classes only inside methods that run after the version check. In a class constant or a property default, they are a fatal error on an older version.
 - Reuse the extension's getters, setters, sanitizers and rules. When a rule exists only inside the wp-admin save, move it to a method that both call. When a setter also saves, split it: one method sets the value, and the old one calls it and saves.
-- Choose one `namespace` for all registrations, such as the extension's slug. It cannot change later without breaking clients. It and the field names are lowercase slugs, so `ageGroup` becomes `age_group`.
+- Choose one `namespace` for all registrations, such as the extension's slug. The namespace and the field names are lowercase slugs, so `ageGroup` becomes `age_group`.
 
 Each writable field needs an answer to each of these:
 
