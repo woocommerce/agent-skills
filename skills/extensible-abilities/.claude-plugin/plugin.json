@@ -1,0 +1,28 @@
+{
+  "name": "woocommerce-extensible-abilities",
+  "description": "Connect a WooCommerce extension to WooCommerce's abilities, and test it over MCP on a local site.",
+  "version": "0.1.0",
+  "author": { "name": "WooCommerce" },
+  "repository": "https://github.com/woocommerce/agent-skills",
+  "skills": ["./"],
+  "userConfig": {
+    "site_url": {
+      "type": "string",
+      "title": "Local site URL",
+      "description": "URL of a local test site with the MCP Adapter plugin, without a slash at the end.",
+      "default": "http://localhost:8888"
+    },
+    "username": {
+      "type": "string",
+      "title": "WordPress user",
+      "description": "User that the agent acts as on the test site.",
+      "default": "admin"
+    },
+    "application_password": {
+      "type": "string",
+      "title": "Application password",
+      "description": "Application password of that user. Leave it empty to use the skill without the MCP connection.",
+      "sensitive": true
+    }
+  }
+}

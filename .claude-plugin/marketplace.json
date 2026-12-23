@@ -1,0 +1,14 @@
+{
+  "name": "woocommerce-agent-skills",
+  "description": "Agent skills for WooCommerce extension developers.",
+  "owner": {
+    "name": "WooCommerce"
+  },
+  "plugins": [
+    {
+      "name": "woocommerce-extensible-abilities",
+      "source": "./skills/extensible-abilities",
+      "description": "Connect a WooCommerce extension to WooCommerce's abilities, and test it over MCP on a local site."
+    }
+  ]
+}
