@@ -62,7 +62,7 @@ mid-run, fix up and re-invoke from the failing phase manually.
 
 ## Loader-only — what you can rely on
 
-This skill scaffolds the WC 10.9 `AbilityDefinition` + `woocommerce_ability_definition_classes` loader shape. On stores running WC < 10.9 the registrar silently no-ops — no polyfill, no fallback registration path. The structural gate is a `class_exists()` check on `\Automattic\WooCommerce\Internal\Abilities\AbilitiesLoader`; the safety net during rollout is the per-plugin `<plugin_slug>_abilities_enabled` feature flag.
+This skill scaffolds the WC 10.9 `AbilityDefinition` + `woocommerce_ability_definition_classes` loader shape. On stores running WC < 10.9 the registrar silently no-ops — no polyfill, no fallback registration path. The structural gate is an `interface_exists()` check on the public `\Automattic\WooCommerce\Abilities\AbilityDefinition`, which shipped together with the loader in WC 10.9; the safety net during rollout is the per-plugin `<plugin_slug>_abilities_enabled` feature flag.
 
 **Read `references/wc-1009-dependency.md` before scaffolding** — it covers why no polyfill ships, the lazy-autoload property that makes Domain classes safe to ship to WC < 10.9 stores, and the test-environment implications (CI matrices on WC < 10.9 skip cleanly via `markTestSkipped`).
 
@@ -92,12 +92,18 @@ checks in `audit-precondition.md`.
 
 If the precondition check fails, STOP. Do not partially scaffold.
 
+An action that a merchant can do only in wp-admin is a valid entry. It
+needs no REST route: `references/audit-precondition.md` §4 says how to
+record it, and Phase IV moves its logic into a shared service.
+
 ## Plan of execution
 
 The implementation follows a six-phase sequence. Each phase ends with one or
 more atomic commits.
 
 ### Phase I — Scaffold the coordinator + Domain folder
+
+**The extension already registers abilities:** skip this phase. Add the new class to its registrar, and follow its naming and structure. When its registrar checks for a class in `Automattic\WooCommerce\Internal`, replace that with the check in `references/wc-1009-dependency.md`.
 
 Create:
 
@@ -122,7 +128,7 @@ vocabulary), read `wp-abilities-api`'s
 and `references/error-code-vocabulary.md` first (if that skill is
 installed).
 
-**Read `references/wc-1009-dependency.md` now** — it covers the loader-gate rationale: why the coordinator's `woo_abilities_loader_available()` check is the structural gate (and the feature flag is only the rollout safety net), why the `::class` constants in `ABILITY_CLASSES` don't autoload the Domain classes on WC < 10.9, and the `markTestSkipped` pattern for the per-ability tests in subsequent phases.
+**Read `references/wc-1009-dependency.md` now** — it covers the loader-gate rationale: why the coordinator's `woo_abilities_available()` check is the structural gate (and the feature flag is only the rollout safety net), why the `::class` constants in `ABILITY_CLASSES` don't autoload the Domain classes on WC < 10.9, and the `markTestSkipped` pattern for the per-ability tests in subsequent phases.
 
 **Read `references/woo-extension-primitives.md` now** — it captures the
 WooCommerce-extension rules that the audit doc cannot encode by itself:
@@ -209,14 +215,16 @@ schema.
 
 If the audit has any write abilities, land them after all reads are in. **First-pass batches default to read-only.** Adding a write widens the agent-facing action surface; the discipline below keeps batch scaffolding from doing so accidentally.
 
-**Explicit write gate — review all four before adding any write ability:**
+**Explicit write gate — review all six before adding any write ability:**
 
 1. **Behavior.** The operation is a genuine state transition (terminal close, refund, void, status change with downstream consequences) — not a mutating GET dressed as a POST and not a setter masquerading as a read. Cross-check against the audit doc's `intent` and `use_case_fit` fields.
 2. **Permission gate.** The cap is enforced at the canonical source recorded in the audit's `permission.source` (the domain / service / admin-action layer, not just the REST controller's `permission_callback`). The ability's `permission_callback` consults that canonical source, not the REST callback by reflex. Cross-link upstream: `wp-abilities-audit/references/capability-gate-tracing.md`.
 3. **Service path.** Shape 3 is mandatory (Phase III table). A shared service class exists for the operation OR is extracted in a `refactor()` commit landed before this write ability's commit.
 4. **Annotations.** Each value reflects the actual behavior, not a copy-paste from the read abilities — `readonly: false`, `destructive: <true|false>` explicit, `idempotent: <true|false>` explicit. The verify skill's adversarial check will catch lies; better to set them honestly the first time.
+5. **Money and one-way actions.** An ability that charges, captures, refunds, pays out or buys takes the amount and the currency as required input, and refuses the call when they differ from the current state. One that cannot be undone says so in its description.
+6. **Called twice.** An agent repeats a call after a timeout. An ability that creates something, also something that costs nothing, such as an unpaid order, checks if the first call did it already, and then returns that result or refuses and names it. When wp-admin creates a second one on a second click, ask the user before you keep that.
 
-If any of the four review steps surfaces an unknown, pause the write rather than guess. Writes are the most damaging surface to land sloppy.
+If any of the six review steps surfaces an unknown, pause the write rather than guess. Writes are the most damaging surface to land sloppy.
 
 **Read `references/write-ability-template.md` now** — it walks through the write-ability Domain-class shape (Shape 3 is mandatory — shared service, no HTTP-method-as-argument; never the abstract base's `delegate_to_rest_controller()` for writes), the required-input validation pattern, and the schema-defaults gotcha. For the portable input-schema and schema-defaults gotchas, cross-reference `wp-abilities-api`'s `references/input-schema-gotchas.md` if installed.
 
@@ -281,7 +289,7 @@ freshly-registered ability set and capture two numbers:
 - `tools/list` token cost for the plugin's `<plugin-slug>/*` namespace (all abilities sharing the extension's ability-ID prefix; see `woo-extension-primitives.md` §1).
 - Per-ability average.
 
-**Budget gate.** If `tools/list` exceeds ~2,000 tokens for the plugin:
+**Budget gate.** When the extension was over the budget before your change, report both numbers and continue. If your change takes `tools/list` over ~2,000 tokens for the plugin:
 
 1. PAUSE before opening the PR. The plugin's ability surface is too large.
 2. The right redesign axis is the **projection layer** (e.g. switch to a
@@ -330,12 +338,14 @@ chore(agents): note ability-registration audit when changing controller code
 
 Pause and ask the user before proceeding when:
 
-- Any `proposed_abilities` entry in the audit has `backing: null`.
+- Any `proposed_abilities` entry still has `backing: null` after the check
+  for a wp-admin handler (`audit-precondition.md` §4).
 - Any proposed ability's Notes mention an alternative backing controller.
 - The audit's `plugin_family` differs from the family auto-detected from
   CWD.
-- The capability gate declared in the audit differs from what the base REST
-  controller resolves to when re-read at scaffold time.
+- The capability gate declared in the audit differs from what its source
+  (the base REST controller, or the wp-admin handler) resolves to when
+  re-read at scaffold time.
 - The `route_registration_line` / `callback_line` hints from the audit do
   not resolve to a matching `(class, callback_name)` pair in the current
   branch (hints drift; re-grep is authoritative).

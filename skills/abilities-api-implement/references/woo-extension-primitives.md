@@ -29,7 +29,7 @@ audit may be operating on an outdated reading of the rule.
 
 ## 2. One class per ability, registered through Woo's loader
 
-The WC 10.9 loader (`\Automattic\WooCommerce\Internal\Abilities\AbilitiesLoader`) iterates classes that implement `\Automattic\WooCommerce\Abilities\AbilityDefinition` and registers each via `wp_register_ability()` with the args returned by `<Class>::get_registration_args()`. The shape this skill teaches:
+The WC 10.9 loader iterates classes that implement `\Automattic\WooCommerce\Abilities\AbilityDefinition` and registers each via `wp_register_ability()` with the args returned by `<Class>::get_registration_args()`. The shape this skill teaches:
 
 - One PHP file per ability, under `<plugin-namespace>\Internal\Abilities\Domain\`.
 - Each class extends a plugin-local `Abstract<Plugin>Ability` (shared helpers — `CATEGORY_SLUG`, pagination helpers, `delegate_to_rest_controller()`) and implements `AbilityDefinition`.
@@ -204,4 +204,4 @@ A separate `<plugin_slug>_abilities_enabled` filter is **available** for rollout
 - The filter pattern (default `false`, operators flip on per-site to opt in early) is useful when the extension wants to ship registration scaffolding to a release before committing to a final ability shape — particularly during the initial pilot when a single misshaped ability could affect every MCP-connected agent on every site.
 - It is **not** required: some extensions land their abilities default-on, gated only by the WC 10.9 dependency. That posture is fine when the abilities have been exercised through the public boundary (Phase V Level 2), the readonly-but-writes detector is clean, and the extension's release cadence is comfortable shipping the new agent surface to all installs at once.
 
-Pick per plugin and per release. If you use the filter, see `registrar-template.md`'s `init()` skeleton for the pattern; if you don't, the WC 10.9 `class_exists` guard on `AbilitiesLoader` is sufficient. Either way, document the choice in the PR's "Notes for reviewers" so the next implementer doesn't infer a project-wide policy from one PR's decision.
+Pick per plugin and per release. If you use the filter, see `registrar-template.md`'s `init()` skeleton for the pattern; if you don't, the WC 10.9 `interface_exists` guard on `AbilityDefinition` is sufficient. Either way, document the choice in the PR's "Notes for reviewers" so the next implementer doesn't infer a project-wide policy from one PR's decision.

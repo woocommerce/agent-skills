@@ -53,19 +53,57 @@ The Woo-extension-specific checks in §4–§7 below layer on top — they do
 not re-enumerate field tables that the upstream validator already owns.
 
 If `wp-abilities-verify` is not installed, derive the field set from
-`wp-abilities-audit/references/audit-schema.md` instead. Either way, do not
+[`wp-abilities-audit/references/audit-schema.md`](https://github.com/WordPress/agent-skills/blob/trunk/skills/wp-abilities-audit/references/audit-schema.md)
+instead. Either way, do not
 proceed past this section without a clean schema pass.
 
 ## 4. Handle `backing: null` as a WARNING, not an error
 
 An ability with `backing: null` is a known gap — the auditor flagged the
-ability but couldn't identify a backing endpoint. Emit a WARNING like:
+ability but couldn't identify a backing endpoint. `wp-abilities-audit` looks
+at REST controllers, so the action may exist only in wp-admin. Look there
+first: the order actions menu, bulk and row actions, `admin_post_*` and
+`wp_ajax_*` handlers, and buttons in meta boxes.
+
+**Found a wp-admin handler.** This is not a gap. Record it, and continue:
+
+```yaml
+backing:
+  kind: helper            # `service` when the handler already calls one
+  class: <class with the handler>
+  file: <path relative to the plugin root>
+  callback: <handler method>
+permission:
+  source: admin_action
+  callback: <handler method>
+  resolves_to: "current_user_can('<capability>')"
+  confirmed: true
+```
+
+Do not call the handler from the ability. It can use functions that exist
+only in wp-admin, such as admin notices, or read `$_POST`, check a nonce and
+redirect. Over MCP that is a fatal error. Move its logic into
+a shared service that both the handler and the ability call (Shape 3), in a
+`refactor()` commit before the ability. The handler keeps its nonce check,
+its notices, its redirect and its behavior.
+
+The handler is often not the whole rule. Look at the screen that offers the
+action, too:
+
+- **Who may do it.** When the handler has no `current_user_can()` call, the
+  screen or WooCommerce checks before it runs. Use that capability, on the
+  same object.
+- **When it is offered.** A menu can hide the action, for example for a
+  cancelled subscription. Put those conditions in the shared service or in
+  the ability, and refuse with a message that says what to do instead.
+
+**Found nothing.** Emit a WARNING like:
 
 ```
 WARNING: ability <name> has backing: null. This ability needs user
 resolution before scaffolding. Options typically are:
   (a) back against an alternative endpoint (if there is one — check audit notes)
-  (b) implement a new REST controller as a prerequisite PR
+  (b) implement the operation in a shared service as a prerequisite PR
   (c) scope the ability down to what an existing endpoint supports
   (d) defer to a follow-up sprint
 
@@ -77,6 +115,11 @@ Pause for the operator's choice and record it in the PR description's
 that the skill cannot automate — do NOT silently skip them.
 
 ## 5. Re-verify the capability gate at scaffold time
+
+For an entry with `permission.source: admin_action`, re-read the
+`current_user_can()` call of its wp-admin handler or its screen (§4), and use that capability
+for the ability. The steps below are for entries backed by a REST
+controller.
 
 The audit's `capability_gate` field is a string, typically with an inline
 comment like:
@@ -204,8 +247,9 @@ the scaffolder will re-locate.
 |---|---|
 | Audit doc missing or unparseable | ERROR, stop. |
 | Required top-level or `proposed_abilities` field missing (upstream validator) | ERROR, stop. |
-| Any entry has `backing: null` | WARNING, pause for operator resolution. |
-| `capability_gate` differs from re-read base controller | PAUSE and ask the operator. |
+| Any entry has `backing: null`, and a wp-admin handler does the work | Record the handler (§4), continue. |
+| Any entry has `backing: null`, and nothing does the work | WARNING, pause for operator resolution. |
+| `capability_gate` differs from the re-read base controller or wp-admin handler | PAUSE and ask the operator. |
 | Use-case contract failure (§7) | WARNING, pause. Mandatory PAUSE with written justification when the failing entry has `mcp.public: true`. |
 | `plugin_family` mismatch with CWD | ERROR, stop. |
 | Line numbers drift | Note it, re-locate at scaffold time, do not error. |
