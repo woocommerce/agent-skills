@@ -63,7 +63,8 @@ class My_Gift_Options_Store {
 class My_Gift_Options_Abilities {
 
 	public static function register(): void {
-		// Only for an extension that also supports older versions. One that requires WooCommerce 11.6 leaves this out.
+		// Any 11.6 version. Without "-dev", the check refuses the betas and release candidates of 11.6.
+		// An extension that requires WooCommerce 11.6 leaves this out.
 		if ( version_compare( WC_VERSION, '11.6.0-dev', '<' ) ) {
 			return;
 		}
@@ -157,7 +158,9 @@ class My_Gift_Options_Abilities {
 			$product_args + array(
 				'callback' => static function ( ValidationContext $context ) {
 					$product = $context->object();
-					if ( ! $context->deleting() && $product->is_virtual() && '' !== (string) $product->get_meta( '_my_gift_message' ) ) {
+					// A stored product can already break the rule, so check it only when the call changes one of its two parts.
+					$changed = array_key_exists( 'virtual', $product->get_changes() ) || array_key_exists( 'gift_message', $context->sent( $product ) );
+					if ( ! $context->deleting() && $changed && $product->is_virtual() && '' !== (string) $product->get_meta( '_my_gift_message' ) ) {
 						return new WP_Error( 'virtual_gift', 'A virtual product cannot have a gift message. Send gift_message: null, or virtual: false.' );
 					}
 					return null;

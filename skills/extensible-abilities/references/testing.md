@@ -10,31 +10,37 @@
 
 ## Set up a local site
 
-Use any local WordPress site with the extension active, such as wp-env, WordPress Studio or Local. It does not need the WooCommerce repository.
+Use any local WordPress site with the extension active, such as wp-env, WordPress Studio or Local. Use test data only: the calls really create, change and delete.
 
-1. Install a WooCommerce version that has the API. Until 11.6 is released, use the nightly build:
+1. Install WooCommerce 11.6 or newer. Until 11.6 is released, use the nightly build:
 
    ```bash
    wp plugin install https://github.com/woocommerce/woocommerce/releases/download/nightly/woocommerce-trunk-nightly.zip --force --activate
    ```
 
-   Check that `wp plugin get woocommerce --field=version` prints `11.6.0-dev` or newer.
+2. Check the version. On a version below `11.6.0-dev`, the integration registers nothing:
 
-2. Install the MCP Adapter:
+   ```bash
+   wp eval 'echo WC_VERSION;'
+   ```
+
+3. Install the MCP Adapter, the plugin that lets agents call the abilities:
 
    ```bash
    wp plugin install mcp-adapter --activate
    ```
 
-Use a site with test data only. The calls really create, change and delete.
+4. Under Settings > Permalinks, choose any structure other than "Plain".
 
 ## PHPUnit tests
 
-Run the ability, and read the value back from the extension's storage:
+A test runs the ability, and reads the value back from the extension's storage:
 
 ```php
 public function test_refused_value_changes_nothing(): void {
-	$product = WC_Helper_Product::create_simple_product();
+	wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+	$product = new WC_Product_Simple();
+	$product->set_name( 'Original' );
 	$product->update_meta_data( '_my_gift_message', 'Hi' );
 	$product->save();
 
@@ -47,22 +53,28 @@ public function test_refused_value_changes_nothing(): void {
 	);
 
 	$this->assertWPError( $result );
+	$this->assertSame( 'my-gift-options:empty_gift_message', $result->get_error_code() );
 	$stored = wc_get_product( $product->get_id() );
 	$this->assertSame( 'Hi', $stored->get_meta( '_my_gift_message' ) );
-	$this->assertNotSame( 'Changed', $stored->get_name() );
+	$this->assertSame( 'Original', $stored->get_name() );
 }
 ```
 
-- Set the current user to one who may make the change, such as an administrator.
-- At the end of the bootstrap, call `wp_get_abilities()` once. It registers the abilities before the first test. `WP_UnitTestCase` restores the action counts after each test, so without this call a later test can register everything again, and fails with "already registered".
-- Create the extension's own tables in the bootstrap. Activation hooks do not run there.
-- Skip these tests when the installed WooCommerce does not have the API, and check in the output that they really ran where it does.
-- Call `wc_transaction_query( 'start' )` once in the bootstrap, after WooCommerce loads. Without it, an ability call commits the data of the test, which then leaks into later tests.
-- When a test needs a callback that behaves differently, register it once and switch it with a static property.
+**In each test**
 
-Cover the lines of "Verification" in SKILL.md that the extension's code decides. Do not test WooCommerce itself.
+- Check the code of the error, not only that there is one. Without it, the test above also passes when the user has no permission, or when the input is wrong. The code is the namespace, a colon, and the code that the callback returned.
+- Cover the lines of "Verification" in SKILL.md that the extension's code decides. WooCommerce has its own tests.
+- When a test needs a callback that behaves differently, register it once and switch it with a static property. Callbacks cannot be registered again in the next test.
 
-When the extension keeps its minimum WooCommerce version, also load it on a real older release, and save a product there. A check of the version number alone does not find a class that is missing.
+**In the test bootstrap**
+
+- After WooCommerce loads, call `wc_transaction_query( 'start' )` once. The test case undoes the data of each test with a transaction. An ability has a transaction of its own, and its commit would also commit the data of the test, which the next tests then find.
+- Create the extension's own tables. Activation hooks do not run there.
+
+**On more than one version**
+
+- When the extension supports versions below 11.6, skip these tests there. Check in the output that they run on 11.6.
+- On the oldest version that it supports, activate the extension and save a product. This finds a class name that is used before the version check.
 
 Static analysis can report the abilities classes as unknown until the WooCommerce stubs have them. Limit the exception to the file of the integration.
 
@@ -94,9 +106,9 @@ wp user application-password create admin agent-test --porcelain
 }
 ```
 
-The site needs permalinks other than "Plain". Application passwords need HTTPS, or a site whose `WP_ENVIRONMENT_TYPE` is `local`.
+Application passwords need HTTPS, or a site whose `WP_ENVIRONMENT_TYPE` is `local`.
 
-**From the command line.** Use this when your client has no connection to the site. It makes one real MCP call and needs no setup. It fails when the tool returns an error, so it also works in scripts:
+**From the command line.** Use this when your client has no connection to the site, or in a script. It makes one MCP call, and exits with an error when the ability returns one. Put the password in `APP_PASSWORD` first:
 
 ```bash
 npx -y @modelcontextprotocol/inspector --cli \
@@ -124,10 +136,17 @@ After each write, read the value from the extension's storage too, with WP-CLI o
 
 ## Extensions that take payments
 
-A PHPUnit test with a fake gateway does not show what the provider receives. Use the provider's test mode, with test keys only, and real test payments made through the checkout of the local site.
+`woocommerce/order-refund-create` sends the money back through the extension's gateway. A PHPUnit test with a fake gateway does not show what the provider receives, so test it with the provider's test mode and test keys. Pay for three orders through the checkout of the local site.
 
-1. **A normal refund.** Call `woocommerce/order-refund-create` with `id`, `amount` and `refund_payment: true`. Check that the provider's dashboard shows one refund, and that the order has the same amount.
-2. **A refund that another extension refuses.** Add this as a file in `wp-content/mu-plugins`, and send a refund for another test order:
+1. **A normal refund.** Call the ability for the first order. `amount` is a text, and without `refund_payment` the gateway is not called:
+
+   ```json
+   { "id": 123, "amount": "4.00", "refund_payment": true }
+   ```
+
+   The provider's dashboard shows one refund, with the same amount as the order.
+
+2. **A refund that another extension refuses.** Add this file to `wp-content/mu-plugins`, and call the ability for the second order:
 
    ```php
    <?php
@@ -148,9 +167,8 @@ A PHPUnit test with a fake gateway does not show what the provider receives. Use
    );
    ```
 
-   The call must fail, the order must have no new refund, and the provider's dashboard must show none. A refund at the provider means that the extension sends it from a hook that runs too early. Remove the file after the test.
+   The call fails with "Refused for a test.", the order has no refund, and the provider's dashboard shows none. When the provider does show one, the extension sends the refund from a hook that runs before WooCommerce asks the gateway. Remove the file after this test.
 
-3. **A refund that the provider refuses**, such as one for a payment that was already refunded in its dashboard. The call must fail with a message that an agent understands, and the order must have no new refund.
-4. **Capture and release,** when the gateway supports them: do each once with the extension's own ability, and once through the order status that starts it. The payment must be captured once.
+3. **A refund that the provider refuses.** Refund the third order in the provider's dashboard, and then call the ability for it. The call fails with a message that says why, and the order has no new refund.
 
-Read the responses of all these calls once more, and look for tokens, payment method IDs and the payer's contact data.
+Read the responses once more, and look for tokens, payment method IDs and the payer's contact data.

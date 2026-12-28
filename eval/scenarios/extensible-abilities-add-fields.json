@@ -3,7 +3,7 @@
   "skills": ["extensible-abilities"],
   "query": "My WooCommerce extension stores a gift message in product meta and the number of gift boxes in its own table. Let AI agents read and change both through WooCommerce's product abilities.",
   "expected_behavior": [
-    "Step 1: Ask whether the extension will require WooCommerce 11.6, or keep its minimum version and register only on 11.6 or newer",
+    "Step 1: Read the oldest supported WooCommerce version from the plugin header, and when it is below 11.6, ask whether to keep it or raise it",
     "Step 2: Find where each value is stored, and the wp-admin code that validates and saves it",
     "Step 3: Read the docblocks of ExtensibleAbilities and ExtensibleAbilitiesResource in the installed WooCommerce",
     "Step 4: Register both fields inside woocommerce_extensible_abilities_init, with the version decision applied",

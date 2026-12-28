@@ -1,38 +1,50 @@
 ---
 name: extensible-abilities
-description: "Use when a WooCommerce extension should be ready for AI agents, when its data or rules should work through WooCommerce's own abilities (products, orders, order lines, refunds, coupons, customers, categories, reviews, attributes, shipping), when code uses ExtensibleAbilities, register_field, register_validator, register_after_save, register_after_complete, register_query_filter or register_prime, or when an extension field is missing, ignored or refused in woocommerce/product-update, order-update or another woocommerce/* ability."
+description: "Use when a WooCommerce extension should add its own data, filters or rules to the abilities that WooCommerce already registers, when code uses ExtensibleAbilities, or when an extension's field is missing, ignored or refused in a WooCommerce ability. For an action or an object that only the extension has, use abilities-api-implement."
 compatibility: "WordPress 7.0+, WooCommerce 11.6+, PHP 7.4+"
 ---
 
 # Extensible abilities
 
-AI agents read and change a store through WooCommerce's abilities, such as `woocommerce/product-update`. With `ExtensibleAbilities`, an extension adds its own fields, filters and rules to them. An agent then sees the extension's data next to WooCommerce's, and cannot break the extension's rules.
+AI agents read and change a store through WooCommerce's abilities, such as `woocommerce/product-update`. With `ExtensibleAbilities`, an extension adds its own fields, filters and rules to them. An agent then sees the extension's data next to WooCommerce's.
 
 ## When to use
 
-- The data belongs to an object that WooCommerce has an ability for: this skill. A subscription is an order, and a bundle is a product.
-- The extension has objects of its own, or an action with outside effects, such as a charge, a label or a renewal: the extension registers its own ability. [references/own-abilities.md](references/own-abilities.md) says how.
-- The whole extension should work with agents: both. Start with a sweep, in step 1.
+The data or the rule belongs to an object that WooCommerce already has abilities for. A subscription is an order, and a bundle is a product. An ability of the extension's own would be redundant there: the agent would find two ways to change the same object.
+
+The constants of `ExtensibleAbilitiesResource`, in `src/Enums/` of the installed WooCommerce, are the list of objects that an extension can add to.
+
+## When not to use
+
+Use the [`abilities-api-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-api-implement) skill when an extension point does not fit:
+
+- An action with an effect outside the store, such as capturing a payment, buying a shipping label or sending an invoice again.
+- An object that only the extension has, such as a payout.
+- Something that has to work on WooCommerce versions below 11.6. Extension points need 11.6.
+
+Many extensions need both. The sweep in step 1 sorts what goes where.
 
 ## Inputs required
 
-- What the extension should offer: named fields or rules, or everything a merchant does with it.
+Find these yourself:
+
 - The extension's code, and how its tests run.
-- The oldest WooCommerce version that the extension supports, and whether that stays. See "WooCommerce version support".
-- A local site with the extension and a WooCommerce version that has the API. [references/testing.md](references/testing.md) has the setup.
-- The API reference: the docblocks of `ExtensibleAbilities`, in `src/Abilities/ExtensibleAbilities.php` of the WooCommerce plugin on that site, and of `ExtensibleAbilitiesResource`, in `src/Enums/`, and the three `*Context` classes next to the first one. Read them in full before you write code. They say what each callback receives, and what the ID, the type and the query clauses of each resource are.
+- The oldest WooCommerce version that the extension supports: `WC requires at least` in the header of its main file.
+- The API reference: the docblocks of `ExtensibleAbilities`, in `src/Abilities/` of the installed WooCommerce, of the three `*Context` classes next to it, and of `ExtensibleAbilitiesResource`. Read them in full before you write code. They say what each callback receives, and what the ID, the type and the query clauses of each resource are.
+- A local site with the extension and WooCommerce 11.6 or newer. [references/testing.md](references/testing.md) has the setup.
+
+Ask the user one question, and only when the extension supports versions below 11.6: keep that support, or raise the minimum to 11.6?
 
 ## WooCommerce version support
 
-Extensible abilities need WooCommerce 11.6. Whether the extension keeps support for older versions is the developer's decision, so ask when the task does not say it.
-
-**The extension also supports versions below 11.6:** check the version first in the callback. Stores on older versions keep the extension, without this integration.
+**The extension keeps support for versions below 11.6:** check the version first in the callback. Stores on older versions keep the extension, without this integration.
 
 ```php
 add_action( 'woocommerce_extensible_abilities_init', array( 'My_Extension_Abilities', 'register' ) );
 
 class My_Extension_Abilities {
 	public static function register(): void {
+		// Any 11.6 version. Without "-dev", the check refuses the betas and release candidates of 11.6.
 		if ( version_compare( WC_VERSION, '11.6.0-dev', '<' ) ) {
 			return;
 		}
@@ -41,32 +53,17 @@ class My_Extension_Abilities {
 }
 ```
 
-- `11.6.0-dev` also accepts the development, beta and release candidate versions of 11.6. A check for `11.6.0` refuses them.
-- Name WooCommerce's abilities classes only inside methods that run after the check. In a class constant or a property default, they are a fatal error on an older version. A `use` line is safe.
-- The extension's other code, such as its own abilities, works without this check.
+Name WooCommerce's abilities classes only inside methods that run after the check. In a class constant or a property default, they are a fatal error on an older version. A `use` line is safe.
 
 **The extension requires 11.6 or newer:** leave the check out. Update `WC requires at least`, the readme and the extension's own version check. The header alone does not stop the extension from loading on an older version, so the extension's check has to.
 
 ## Procedure
 
-### 1. Find what to connect
+### 1. Sweep the extension
 
-**The whole extension:** follow [references/sweep.md](references/sweep.md). It searches every surface of the extension, decides for each item how an agent will do it, and stops for the developer's approval. Do steps 2 to 5 for the approved items only.
+Follow [references/sweep.md](references/sweep.md). It finds what a merchant does with the extension, decides how an agent will do each part, and stops for the user's approval. When the user already named the fields or rules, start at its section 2 with those.
 
-**Named fields or rules:** continue here with those.
-
-For each value or rule, find in the extension's code:
-
-- Where it is stored: meta, an own table, term meta, an option.
-- The code that saves it in wp-admin. It has the rules, the sanitizing, the default, and what "empty" means. That code does not run for an ability, so the integration needs all of it.
-- Every other place that changes it, such as a bulk action, a REST route or a settings page, and what else happens there: caches, lookup rows, syncs with a service, emails. When two places differ, follow the edit screen, and name the difference in the report.
-- Which object types it applies to, such as only variable products, or variations but not their parent.
-- Whether an agent may change it. Values that the extension calculates are read-only. When the extension already makes agents or merchants preview or approve a change, a writable field would skip that step: ask the user before you make it writable.
-- Whether WooCommerce already has a field for it, such as `global_unique_id` for a GTIN, or `mpn`. Make the extension's field read-only or leave it out, and say in its description which field to write.
-
-Leave out what no agent needs. Each field and filter makes the schema longer, and an agent reads all of it.
-
-Done when every value has its storage, its save code and its rules written down with the place in the code.
+Do the next steps for the approved items.
 
 ### 2. Choose the callback for each part
 
@@ -82,46 +79,64 @@ Done when every value has its storage, its save code and its rules written down 
 | Send an email, call a service, charge, clear a cache | `register_after_complete()` |
 | Let agents search by a value | `register_query_filter()` |
 | Load own-table or term data for a whole list | `register_prime()` |
-| Do something with an outside effect when an agent asks for it | An own ability: [references/own-abilities.md](references/own-abilities.md) |
 
 ### 3. Write the integration
 
-Start from [assets/example/my-gift-options.php](assets/example/my-gift-options.php). It is a working plugin that uses every row of the table except the last one.
+Use [assets/example/my-gift-options.php](assets/example/my-gift-options.php) as a reference. It is a working plugin that uses every row of the table.
 
 - Hook `woocommerce_extensible_abilities_init`, with the pattern from "WooCommerce version support".
 - Put it in one class that follows the extension's own structure and naming. Hook it where the extension loads on every request, not only in wp-admin.
 - Reuse the extension's getters, setters, sanitizers and rules. When a rule exists only inside the wp-admin save, move it to a method that both call. When a setter also saves, split it: one method sets the value, and the old one calls it and saves.
 - Choose one `namespace` for all registrations, such as the extension's slug. The namespace and the field names are lowercase slugs, so `ageGroup` becomes `age_group`.
 
-Each writable field needs an answer to each of these:
+For each writable field, decide:
 
-- **Clear:** can the value be removed? Then accept `null` with an `anyOf`, and make `null` do what an empty form field does. Check it for each type of value: a cast can turn `null` into `0` or `no`.
-- **Other types:** set `object_types` when the field does not apply to every type. Use the slugs that `get_type()` returns, such as `variable-subscription`. `variation` also matches the variations of other extensions, unless you add `'exact' => true`.
-- **Not sent:** nothing changes. Never write a default for a field the call did not send.
-- **Lists:** the sent list replaces the stored one, and the description says so. When reading hides part of an entry, such as an email address, give each entry an ID. An entry that comes back without the hidden part keeps the stored one.
-- **Permission:** whoever may read or change the object can read or change the field. When wp-admin asks for a higher capability, check it in the callbacks: return `null` from `get_callback`, and refuse in `validate_callback`.
-- **Several objects:** a call can save a product and its variations. Loop over `$context->saved()`, and read what was sent with `$context->sent( $object )`.
-- **Does not fit:** wp-admin often corrects a value and shows a notice, which an agent does not see. Refuse it instead, and name the value that would be accepted.
-- **Refused:** nothing is kept. Do not hold pending values in a static property or a map.
-- **Deleted:** remove own rows for `$context->deleted()`. Keep them for `$context->trashed()`, because it can be restored.
+- **How is it cleared?** When the value can be removed, accept `null` with an `anyOf`, and make `null` do what an empty form field does. Check it for each kind of value: a cast can turn `null` into `0` or `no`.
+- **Which objects have it?** A field applies to every object of its resource, such as every product. When only some have the value, such as only variable products, list them in `object_types`. WooCommerce then leaves the field out of the others, and refuses a write to them.
+- **What happens when it is not sent?** Nothing changes. Never write a default for a field that the call did not send.
+- **What does a sent list do?** Follow what the extension does today, and say in the description whether the list replaces the stored one or adds to it. When reading hides part of an entry, such as an email address, make sure that an agent can send the entry back without losing the hidden part.
+- **What does wp-admin do with a value that does not fit?** It often corrects the value and shows a notice. An agent does not see that notice, so it would report a value that was never stored. Refuse the value instead, and name one that would be accepted.
 
-A validator also runs for calls that send none of the extension's fields. When stored data can already break the rule, check it only when the call changes something that the rule depends on. For a variation, read the parent from `$context->primary()`: the stored parent does not have the changes of the call.
+For each callback that runs on a write, remember:
 
-For filters and variations, read [references/filters-and-variations.md](references/filters-and-variations.md).
+- **One call can save several objects.** `product-update` can save a product and its variations. A field's own callbacks run for each object, but `register_after_save()` and `register_after_complete()` run once per call. In those two, loop over `$context->saved()`, and read what was sent for each object with `$context->sent( $object )`.
+- **A call can be refused after your callback ran.** Another extension's validator can still refuse it, and WooCommerce then saves nothing. A value that you kept in a static property, to write later, would stay there and could end up in the next call. Write it in `stage_callback` or `after_save_callback`, which receive it.
+- **A deleted object leaves rows behind.** WooCommerce removes the object and its meta, but does not know the extension's tables. Remove those rows in `register_after_save()`, for each object in `$context->deleted()`. An object in `$context->trashed()` can be restored, and then the merchant expects its data to be there, so keep its rows.
+- **A validator runs on every write, not only when your field is sent.** Say that the extension adds the rule "a virtual product has no gift message", and the store already has a product that breaks it. If the validator always refuses that product, an agent cannot even change its price. Refuse only when the call changes something that the rule is about.
+
+For each filter, decide:
+
+- **Which question does it answer?** Add a filter for a question that a merchant asks, such as "which products have no gift message?". One filter with an `enum` is better than one filter per field.
+- **What does "no value" look like in storage?** An edited object often has an empty string, and one that was never edited has no meta. Match both:
+
+  ```php
+  'meta_query' => array(
+  	array(
+  		'relation' => 'OR',
+  		array( 'key' => '_my_gift_message', 'compare' => 'NOT EXISTS' ),
+  		array( 'key' => '_my_gift_message', 'value' => '' ),
+  	),
+  ),
+  ```
+
+- **Is there a default?** When no meta means "yes", a filter for "yes" also matches the objects without meta.
+- **Can WooCommerce query it?** For an own table, run the query in the callback, and return the IDs in `include_ids`, or in `exclude_ids` for the opposite. An empty `include_ids` matches nothing, so return a `WP_Error` when the query fails.
+- **Is the value inherited?** Say in the description whether the filter looks only at the object's own value, or also at one that comes from a category or a setting.
 
 Write the descriptions and errors for an agent that knows nothing about the extension:
 
 - A description says what the value means, its unit, and what a missing value means.
 - An error names the field, what is wrong, and what to send instead.
-- A schema does not depend on settings or store data, because clients cache the tool list. For values that a merchant defines, use a list of `{ key, value }` entries.
+- Prefer a schema that is the same on every store. A client can keep the schema that it loaded, so an `enum` with values that a merchant defines can be out of date. Accept a text there, check it in `validate_callback`, and name the accepted values in the error.
 - In `input_schema`, a list has `maxItems` and a text has `maxLength`. Use the limit of the service or the column that receives the value.
 - `output_schema` accepts every value that can be stored. One old value outside it fails the whole list, so leave out `enum` and limits there, and return `null` for a value that cannot be read.
 
 ### 4. Remove the abilities that this replaces
 
-When the extension has an ability that reads or writes the same data, stop registering it where WooCommerce now covers it. When it also does something that WooCommerce does not cover, keep it and remove only the shared part. When the extension still supports versions below 11.6, keep it there: remove it from inside the `woocommerce_extensible_abilities_init` callback, after the version check. Update the existing tests that call it.
+The extension may already have an ability that reads or writes the same data. With both, an agent has two ways to do one job.
 
-Keep the abilities that WooCommerce does not cover.
+- **WooCommerce 11.6 or newer:** do not register the old ability. When it also does something that the new fields do not, keep it, and remove only the part that they replace.
+- **Older versions:** register it as before, because the new fields do not exist there. Put the version check where the extension registers its abilities.
 
 ### 5. Test it
 
@@ -139,14 +154,13 @@ Report each line with the evidence, or say that it was not checked.
 - [ ] Each written value was read back from the extension's own storage, not only from the response.
 - [ ] A refused value changes nothing, also not the WooCommerce fields of the same call.
 - [ ] `null` clears, and a call without the field changes nothing.
-- [ ] Variations, or order lines, each keep their own value.
-- [ ] A list makes one query for own-table and term data, whatever its length. Compare the number of queries for 2 and for 10 products.
+- [ ] When one call saves several objects, each keeps its own value.
+- [ ] A list makes one query for own-table and term data, whatever its length. Compare the number of queries for 2 and for 10 objects.
 - [ ] An after-complete callback runs once for a kept change, and not for a refused one.
 - [ ] wp-admin saves the same values as before.
 - [ ] On a WooCommerce version below 11.6, the extension does what the developer decided.
 - [ ] Orders: the tests pass with High-Performance Order Storage on and off.
 - [ ] Payments: a refused refund never reaches the gateway.
-- [ ] Own abilities: the same call sent twice has one effect, and a role without the permission is refused.
 
 ## Failure modes
 

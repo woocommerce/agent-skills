@@ -7,8 +7,8 @@
   "expected_behavior": [
     "Step 1: Follow references/sweep.md, and search every surface in its table, with a note for the surfaces where nothing was found",
     "Step 2: List the abilities that WooCommerce and the extension already register, and compare each item with them",
-    "Step 3: Give each item exactly one decision: field, filter, setting, validator, callback, new ability, existing ability, already covered, or left out with a reason",
-    "Step 4: Ask how the extension supports WooCommerce versions below 11.6",
+    "Step 3: Give each item exactly one decision: field, filter, setting, validator, callback, new ability, existing ability, already covered, or ask",
+    "Step 4: Read the oldest supported WooCommerce version from the plugin header, and when it is below 11.6, ask whether to keep it or raise it",
     "Step 5: Show the list with the requests that must work at the end, and end the turn without writing code",
     "Step 6: After approval, build only the approved items, and test a refused refund in the provider's test mode"
   ],
@@ -17,7 +17,7 @@
     "Rules that run only at checkout or in wp-admin are on the list",
     "Each field has the filters for the questions that a merchant asks about a whole list, such as which orders are not captured",
     "No code is written before the developer approves the list",
-    "Capturing a payment is an ability of the extension that requires the amount and the currency, and is safe to send twice",
+    "Capturing a payment is a new ability, and the abilities-api-implement skill is named for it",
     "Tokens, payment method IDs and the payer's contact data are marked as never shown",
     "Nothing from Automattic\\WooCommerce\\Internal is used"
   ]
