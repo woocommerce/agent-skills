@@ -25,7 +25,13 @@ Resolution order:
    operator's vault directory if one is configured (e.g. a `plans/` directory
    inside the operator's notes vault), otherwise the plugin-local
    `plans/`.
-3. If neither resolves, ERROR with guidance to run the `wp-abilities-audit`
+3. An approved list from the `extensible-abilities` sweep. Write an audit
+   doc from its "New ability" rows, with the schema that §3 names, and show
+   it to the operator before scaffolding. The sweep already covered the
+   whole extension, so `wp-abilities-audit` does not have to run first.
+   This is also the way in for an extension without REST controllers, which
+   `wp-abilities-audit` does not cover.
+4. If none resolves, ERROR with guidance to run the `wp-abilities-audit`
    skill from WordPress/agent-skills first (or a locally-installed
    equivalent).
 
@@ -59,13 +65,39 @@ proceed past this section without a clean schema pass.
 ## 4. Handle `backing: null` as a WARNING, not an error
 
 An ability with `backing: null` is a known gap — the auditor flagged the
-ability but couldn't identify a backing endpoint. Emit a WARNING like:
+ability but couldn't identify a backing endpoint. `wp-abilities-audit` looks
+at REST controllers, so the action may exist only in wp-admin. Look there
+first: the order actions menu, bulk and row actions, `admin_post_*` and
+`wp_ajax_*` handlers, and buttons in meta boxes.
+
+**Found a wp-admin handler.** This is not a gap. Record it, and continue:
+
+```yaml
+backing:
+  kind: helper            # `service` when the handler already calls one
+  class: <class with the handler>
+  file: <path relative to the plugin root>
+  callback: <handler method>
+permission:
+  source: admin_action
+  callback: <handler method>
+  resolves_to: "current_user_can('<capability>')"
+  confirmed: true
+```
+
+Do not call the handler from the ability. It reads `$_POST`, checks a nonce
+and redirects, so it does not work outside its request. Move its logic into
+a shared service that both the handler and the ability call (Shape 3), in a
+`refactor()` commit before the ability. The handler keeps its nonce check,
+its redirect and its behavior.
+
+**Found nothing.** Emit a WARNING like:
 
 ```
 WARNING: ability <name> has backing: null. This ability needs user
 resolution before scaffolding. Options typically are:
   (a) back against an alternative endpoint (if there is one — check audit notes)
-  (b) implement a new REST controller as a prerequisite PR
+  (b) implement the operation in a shared service as a prerequisite PR
   (c) scope the ability down to what an existing endpoint supports
   (d) defer to a follow-up sprint
 
@@ -77,6 +109,11 @@ Pause for the operator's choice and record it in the PR description's
 that the skill cannot automate — do NOT silently skip them.
 
 ## 5. Re-verify the capability gate at scaffold time
+
+For an entry with `permission.source: admin_action`, re-read the
+`current_user_can()` call of its wp-admin handler, and use that capability
+for the ability. The steps below are for entries backed by a REST
+controller.
 
 The audit's `capability_gate` field is a string, typically with an inline
 comment like:
@@ -204,8 +241,9 @@ the scaffolder will re-locate.
 |---|---|
 | Audit doc missing or unparseable | ERROR, stop. |
 | Required top-level or `proposed_abilities` field missing (upstream validator) | ERROR, stop. |
-| Any entry has `backing: null` | WARNING, pause for operator resolution. |
-| `capability_gate` differs from re-read base controller | PAUSE and ask the operator. |
+| Any entry has `backing: null`, and a wp-admin handler does the work | Record the handler (§4), continue. |
+| Any entry has `backing: null`, and nothing does the work | WARNING, pause for operator resolution. |
+| `capability_gate` differs from the re-read base controller or wp-admin handler | PAUSE and ask the operator. |
 | Use-case contract failure (§7) | WARNING, pause. Mandatory PAUSE with written justification when the failing entry has `mcp.public: true`. |
 | `plugin_family` mismatch with CWD | ERROR, stop. |
 | Line numbers drift | Note it, re-locate at scaffold time, do not error. |

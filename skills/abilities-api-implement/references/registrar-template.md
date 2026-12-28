@@ -16,7 +16,7 @@ The Phase I scaffold for the plugin's `Abilities_Registrar` coordinator and its 
 | `<Plugin>` | Human-readable plugin name (no `woocommerce-` prefix in the abstract-base class name) | `MyThing` |
 | `<PluginNamespace>` | `composer.json` PSR-4 mapping — the plugin's root namespace, parent of `<Namespace>` | `MyOrg\My_Thing` |
 | `<Namespace>` | `<PluginNamespace>` + the abilities-namespace suffix the plugin uses — where the registrar and Domain classes live | `MyOrg\My_Thing\Internal\Abilities` |
-| `<Capability>` | Re-read from the base REST controller at scaffold time (see §"Capability-helper rule") | the cap your plugin's base controller enforces |
+| `<Capability>` | Re-read from the base REST controller, or the wp-admin handler, at scaffold time (see §"Capability-helper rule") | the cap your plugin's base controller enforces |
 | `<CanCapHelper>` | `can_<verb>_<object>` — one-verb helper name used everywhere | `can_read_<things>` |
 
 The category slug is **not** a per-extension variable: every Woo extension registers under the shared `woocommerce` category that Woo Core owns. See `woo-extension-primitives.md` §5 for the convention + antipattern.
@@ -94,7 +94,7 @@ namespace <Namespace>;
  * Registration pattern: abilities are registered exclusively via Woo
  * Core's `woocommerce_ability_definition_classes` loader filter
  * (introduced in WC 10.9). On stores running WC < 10.9 the feature
- * silently no-ops — see `woo_abilities_loader_available()`.
+ * silently no-ops — see `woo_abilities_available()`.
  *
  * @internal This class may be modified, moved or removed in future releases.
  */
@@ -161,7 +161,7 @@ class Abilities_Registrar {
             return;
         }
 
-        if ( ! self::woo_abilities_loader_available() ) {
+        if ( ! self::woo_abilities_available() ) {
             // Abilities feature requires WC 10.9. Silently no-op on older
             // versions; the feature flag is the rollout safety net.
             return;
@@ -184,16 +184,16 @@ class Abilities_Registrar {
     }
 
     /**
-     * Whether WC 10.9's AbilitiesLoader is available.
+     * Whether WC 10.9's abilities API is available.
      *
      * Used as a hard gate: on WC < 10.9 the abilities feature silently
      * no-ops. WC 10.9 also depends on WP 6.9, so wp_register_ability()
-     * is implicitly available wherever the loader exists.
+     * is implicitly available wherever the interface exists.
      *
      * @return bool
      */
-    private static function woo_abilities_loader_available(): bool {
-        return class_exists( '\\Automattic\\WooCommerce\\Internal\\Abilities\\AbilitiesLoader' );
+    private static function woo_abilities_available(): bool {
+        return interface_exists( '\\Automattic\\WooCommerce\\Abilities\\AbilityDefinition' );
     }
 
     /**
@@ -343,7 +343,7 @@ The Domain classes have their own version of this suppression covering the missi
 The coordinator's tests live in `tests/.../Abilities_Registrar_Test.php`. Six cases:
 
 1. **Feature-flag off → no wiring.** Default `false` filter means `init()` short-circuits before the loader check.
-2. **Loader absent → no wiring.** With the feature filter forced on but `AbilitiesLoader` not present, `init()` returns before adding the `woocommerce_ability_definition_classes` filter.
+2. **Loader absent → no wiring.** With the feature filter forced on but `AbilityDefinition` not present, `init()` returns before adding the `woocommerce_ability_definition_classes` filter.
 3. **Loader present → filter wired.** With both gates passing, `init()` adds the `append_classes` callback to the filter.
 4. **`append_classes()` round-trip.** The filter callback returns the full `ABILITY_CLASSES` list (and only that list; the test asserts both `assertContains` per class and `assertCount` against the expected size).
 5. **Capability helper end-to-end.** Subscribers fail; administrators pass.
@@ -390,8 +390,8 @@ class Abilities_Registrar_Test extends <TestBaseClass> {
     }
 
     public function test_init_bails_when_loader_absent() {
-        if ( class_exists( '\\Automattic\\WooCommerce\\Internal\\Abilities\\AbilitiesLoader' ) ) {
-            $this->markTestSkipped( 'AbilitiesLoader is present in this environment; bail test only applies when it is absent.' );
+        if ( interface_exists( '\\Automattic\\WooCommerce\\Abilities\\AbilityDefinition' ) ) {
+            $this->markTestSkipped( 'WooCommerce 10.9 is present in this environment; bail test only applies when it is absent.' );
         }
 
         remove_all_filters( self::LOADER_FILTER );
@@ -401,13 +401,13 @@ class Abilities_Registrar_Test extends <TestBaseClass> {
 
         $this->assertFalse(
             has_filter( self::LOADER_FILTER, [ Abilities_Registrar::class, 'append_classes' ] ),
-            'init() must not wire the loader filter when AbilitiesLoader is absent.'
+            'init() must not wire the loader filter when AbilityDefinition is absent.'
         );
     }
 
     public function test_init_wires_filter_when_loader_present() {
-        if ( ! class_exists( '\\Automattic\\WooCommerce\\Internal\\Abilities\\AbilitiesLoader' ) ) {
-            $this->markTestSkipped( 'WooCommerce 10.9 AbilitiesLoader required for this test.' );
+        if ( ! interface_exists( '\\Automattic\\WooCommerce\\Abilities\\AbilityDefinition' ) ) {
+            $this->markTestSkipped( 'WooCommerce 10.9 required for this test.' );
         }
 
         remove_all_filters( self::LOADER_FILTER );
@@ -417,13 +417,13 @@ class Abilities_Registrar_Test extends <TestBaseClass> {
 
         $this->assertNotFalse(
             has_filter( self::LOADER_FILTER, [ Abilities_Registrar::class, 'append_classes' ] ),
-            'init() must wire the woocommerce_ability_definition_classes filter when AbilitiesLoader is present.'
+            'init() must wire the woocommerce_ability_definition_classes filter when AbilityDefinition is present.'
         );
     }
 
     public function test_append_classes_returns_all_ability_classes() {
-        if ( ! class_exists( '\\Automattic\\WooCommerce\\Internal\\Abilities\\AbilitiesLoader' ) ) {
-            $this->markTestSkipped( 'WooCommerce 10.9 AbilitiesLoader required for this test.' );
+        if ( ! interface_exists( '\\Automattic\\WooCommerce\\Abilities\\AbilityDefinition' ) ) {
+            $this->markTestSkipped( 'WooCommerce 10.9 required for this test.' );
         }
 
         $classes = Abilities_Registrar::append_classes( [] );
@@ -457,8 +457,8 @@ class Abilities_Registrar_Test extends <TestBaseClass> {
     }
 
     public function test_init_is_idempotent_when_feature_flag_enabled() {
-        if ( ! class_exists( '\\Automattic\\WooCommerce\\Internal\\Abilities\\AbilitiesLoader' ) ) {
-            $this->markTestSkipped( 'WooCommerce 10.9 AbilitiesLoader required for these tests.' );
+        if ( ! interface_exists( '\\Automattic\\WooCommerce\\Abilities\\AbilityDefinition' ) ) {
+            $this->markTestSkipped( 'WooCommerce 10.9 required for these tests.' );
         }
 
         remove_all_filters( self::LOADER_FILTER );

@@ -12,15 +12,15 @@ Practical safety net: every extension registered by this skill gates behind a `<
 
 ## What "depends on WC 10.9" means concretely
 
-The WC 10.9 loader is `\Automattic\WooCommerce\Internal\Abilities\AbilitiesLoader`. The registrar's gate uses a single `class_exists()` check:
+The loader itself is in WooCommerce's `Internal` namespace, which can change in any release, so the gate does not name it. `\Automattic\WooCommerce\Abilities\AbilityDefinition` is public and shipped in the same release. It is also the interface that each Domain class implements. The registrar's gate uses a single `interface_exists()` check:
 
 ```php
-private static function woo_abilities_loader_available(): bool {
-    return class_exists( '\\Automattic\\WooCommerce\\Internal\\Abilities\\AbilitiesLoader' );
+private static function woo_abilities_available(): bool {
+    return interface_exists( '\\Automattic\\WooCommerce\\Abilities\\AbilityDefinition' );
 }
 ```
 
-WC 10.9 also depends on WP 6.9, which is what introduced `wp_register_ability()` and the `WP_Ability` class. Because the loader is only present on WC 10.9+, and WC 10.9 only runs on WP 6.9+, **a single `class_exists()` check on the loader transitively guarantees** both the WC and WP capabilities the abilities surface needs. No second guard for `function_exists( 'wp_register_ability' )` is required inside `init()`. The registrar does not call `wp_register_ability_category()` at all — Woo Core owns the shared `woocommerce` category (see `woo-extension-primitives.md` §5).
+WC 10.9 also depends on WP 6.9, which is what introduced `wp_register_ability()` and the `WP_Ability` class. Because the interface is only present on WC 10.9+, and WC 10.9 only runs on WP 6.9+, **a single `interface_exists()` check transitively guarantees** both the WC and WP capabilities the abilities surface needs. No second guard for `function_exists( 'wp_register_ability' )` is required inside `init()`. The registrar does not call `wp_register_ability_category()` at all — Woo Core owns the shared `woocommerce` category (see `woo-extension-primitives.md` §5).
 
 ## Why the lazy-autoload trick works
 
@@ -42,7 +42,7 @@ The same property keeps test files safe: PHP `use` imports at the top of a test 
 
 | Environment | Behaviour |
 |---|---|
-| PHPUnit on WC < 10.9 | Domain-class tests skip via `markTestSkipped( 'WooCommerce 10.9 AbilitiesLoader required for this test.' )`. The unresolved-interface fatal never fires because no Domain-class method is ever invoked before the skip. |
+| PHPUnit on WC < 10.9 | Domain-class tests skip via `markTestSkipped( 'WooCommerce 10.9 required for this test.' )`. The unresolved-interface fatal never fires because no Domain-class method is ever invoked before the skip. |
 | PHPUnit on WC 10.9+ | Full coverage runs. Domain classes load and the `wp_get_ability()` shape assertions succeed. |
 | Production WC < 10.9 with the feature flag flipped on | The filter applies but produces no abilities. No errors, no notices. `wp_get_ability()` returns null. |
 | Production WC 10.9+ with the feature flag flipped on | Abilities register normally via the loader filter. |
@@ -65,7 +65,7 @@ If you find code in the wild reaching into a `Domain/<Name>` class directly, the
 If an operator wants to know why abilities aren't registering on a WC < 10.9 store, the bail path is silent by design. The diagnostic surface is:
 
 ```
-wp eval 'var_dump( class_exists( "\\\\Automattic\\\\WooCommerce\\\\Internal\\\\Abilities\\\\AbilitiesLoader" ) );'
+wp eval 'var_dump( interface_exists( "\\\\Automattic\\\\WooCommerce\\\\Abilities\\\\AbilityDefinition" ) );'
 wp wc version
 ```
 

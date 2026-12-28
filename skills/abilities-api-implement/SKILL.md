@@ -13,7 +13,21 @@ phases: scaffold the registrar, land one commit per ability, run the
 integration harness, open the PR.
 
 Hard handoff — this skill requires a valid audit doc and exits with an
-error if one cannot be found or parsed.
+error if one cannot be found or parsed. An approved list from the
+`extensible-abilities` sweep also works: `references/audit-precondition.md`
+§1 says how to turn it into an audit doc.
+
+## When to use
+
+An extension point in one of WooCommerce's own abilities does not fit:
+
+- An action with an effect outside the store, such as capturing a payment, buying a shipping label or sending an invoice again.
+- An object that only the extension has, such as a payout.
+- Something that has to work on WooCommerce versions below 11.6, where extension points are not available.
+
+## When not to use
+
+The data or the rule belongs to an object that WooCommerce already has abilities for, such as a product or an order. Use the [`extensible-abilities`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/extensible-abilities) skill, which adds the extension's fields, filters and rules to WooCommerce's abilities. A separate ability would give agents two ways to change the same object.
 
 ## Relationship to the upstream skills
 
@@ -62,7 +76,7 @@ mid-run, fix up and re-invoke from the failing phase manually.
 
 ## Loader-only — what you can rely on
 
-This skill scaffolds the WC 10.9 `AbilityDefinition` + `woocommerce_ability_definition_classes` loader shape. On stores running WC < 10.9 the registrar silently no-ops — no polyfill, no fallback registration path. The structural gate is a `class_exists()` check on `\Automattic\WooCommerce\Internal\Abilities\AbilitiesLoader`; the safety net during rollout is the per-plugin `<plugin_slug>_abilities_enabled` feature flag.
+This skill scaffolds the WC 10.9 `AbilityDefinition` + `woocommerce_ability_definition_classes` loader shape. On stores running WC < 10.9 the registrar silently no-ops — no polyfill, no fallback registration path. The structural gate is an `interface_exists()` check on the public `\Automattic\WooCommerce\Abilities\AbilityDefinition`, which shipped together with the loader in WC 10.9; the safety net during rollout is the per-plugin `<plugin_slug>_abilities_enabled` feature flag.
 
 **Read `references/wc-1009-dependency.md` before scaffolding** — it covers why no polyfill ships, the lazy-autoload property that makes Domain classes safe to ship to WC < 10.9 stores, and the test-environment implications (CI matrices on WC < 10.9 skip cleanly via `markTestSkipped`).
 
@@ -91,6 +105,10 @@ canonical schema checks; run those first, then the Woo-extension-specific
 checks in `audit-precondition.md`.
 
 If the precondition check fails, STOP. Do not partially scaffold.
+
+An action that a merchant can do only in wp-admin is a valid entry. It
+needs no REST route: `references/audit-precondition.md` §4 says how to
+record it, and Phase IV moves its logic into a shared service.
 
 ## Plan of execution
 
@@ -122,7 +140,7 @@ vocabulary), read `wp-abilities-api`'s
 and `references/error-code-vocabulary.md` first (if that skill is
 installed).
 
-**Read `references/wc-1009-dependency.md` now** — it covers the loader-gate rationale: why the coordinator's `woo_abilities_loader_available()` check is the structural gate (and the feature flag is only the rollout safety net), why the `::class` constants in `ABILITY_CLASSES` don't autoload the Domain classes on WC < 10.9, and the `markTestSkipped` pattern for the per-ability tests in subsequent phases.
+**Read `references/wc-1009-dependency.md` now** — it covers the loader-gate rationale: why the coordinator's `woo_abilities_available()` check is the structural gate (and the feature flag is only the rollout safety net), why the `::class` constants in `ABILITY_CLASSES` don't autoload the Domain classes on WC < 10.9, and the `markTestSkipped` pattern for the per-ability tests in subsequent phases.
 
 **Read `references/woo-extension-primitives.md` now** — it captures the
 WooCommerce-extension rules that the audit doc cannot encode by itself:
@@ -330,12 +348,14 @@ chore(agents): note ability-registration audit when changing controller code
 
 Pause and ask the user before proceeding when:
 
-- Any `proposed_abilities` entry in the audit has `backing: null`.
+- Any `proposed_abilities` entry still has `backing: null` after the check
+  for a wp-admin handler (`audit-precondition.md` §4).
 - Any proposed ability's Notes mention an alternative backing controller.
 - The audit's `plugin_family` differs from the family auto-detected from
   CWD.
-- The capability gate declared in the audit differs from what the base REST
-  controller resolves to when re-read at scaffold time.
+- The capability gate declared in the audit differs from what its source
+  (the base REST controller, or the wp-admin handler) resolves to when
+  re-read at scaffold time.
 - The `route_registration_line` / `callback_line` hints from the audit do
   not resolve to a matching `(class, callback_name)` pair in the current
   branch (hints drift; re-grep is authoritative).
