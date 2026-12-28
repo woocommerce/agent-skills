@@ -6,9 +6,54 @@
   },
   "plugins": [
     {
-      "name": "woocommerce-extension-points",
-      "source": "./skills/extension-points-implement",
-      "description": "Connect a WooCommerce extension to WooCommerce's abilities, and test it over MCP on a local site."
+      "name": "woocommerce-abilities",
+      "source": "./skills",
+      "strict": false,
+      "description": "Plan and build the AI agent support of a WooCommerce extension, and test it over MCP on a local site.",
+      "version": "0.1.0",
+      "author": {
+        "name": "WooCommerce"
+      },
+      "repository": "https://github.com/woocommerce/agent-skills",
+      "skills": [
+        "./abilities-plan",
+        "./extensible-abilities-implement",
+        "./abilities-api-implement"
+      ],
+      "mcpServers": {
+        "woocommerce-local": {
+          "command": "npx",
+          "args": [
+            "-y",
+            "@automattic/mcp-wordpress-remote@latest"
+          ],
+          "env": {
+            "WP_API_URL": "${user_config.site_url}/wp-json/mcp/mcp-adapter-default-server",
+            "WP_API_USERNAME": "${user_config.username}",
+            "WP_API_PASSWORD": "${user_config.application_password}"
+          }
+        }
+      },
+      "userConfig": {
+        "site_url": {
+          "type": "string",
+          "title": "Local site URL",
+          "description": "URL of a local test site with the MCP Adapter plugin, without a slash at the end.",
+          "default": "http://localhost:8888"
+        },
+        "username": {
+          "type": "string",
+          "title": "WordPress user",
+          "description": "User that the agent acts as on the test site.",
+          "default": "admin"
+        },
+        "application_password": {
+          "type": "string",
+          "title": "Application password",
+          "description": "Application password of that user. Leave it empty to use the skill without the MCP connection.",
+          "sensitive": true
+        }
+      }
     }
   ]
 }

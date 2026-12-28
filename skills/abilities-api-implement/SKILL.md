@@ -25,7 +25,9 @@ An extension point in one of WooCommerce's own abilities does not fit:
 
 ## When not to use
 
-The data or the rule belongs to an object that WooCommerce already has abilities for, such as a product or an order. Use the [`extension-points-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/extension-points-implement) skill, which adds the extension's fields, filters and rules to WooCommerce's abilities. A separate ability would give agents two ways to change the same object.
+Nobody has decided yet what the extension needs: use the [`abilities-plan`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-plan) skill first.
+
+The data or the rule belongs to an object that WooCommerce already has abilities for, such as a product or an order. Use the [`extensible-abilities-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/extensible-abilities-implement) skill, which adds the extension's fields, filters and rules to WooCommerce's abilities. A separate ability would give agents two ways to change the same object.
 
 ## Relationship to the upstream skills
 

@@ -1,6 +1,8 @@
 {
   "name": "Add an extension's fields to WooCommerce's product abilities",
-  "skills": ["extension-points-implement"],
+  "skills": [
+    "extensible-abilities-implement"
+  ],
   "query": "My WooCommerce extension stores a gift message in product meta and the number of gift boxes in its own table. Let AI agents read and change both through WooCommerce's product abilities.",
   "expected_behavior": [
     "Step 1: Read the oldest supported WooCommerce version from the plugin header, and when it is below 11.6, ask whether to keep it or raise it",

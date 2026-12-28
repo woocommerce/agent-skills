@@ -1,37 +1,23 @@
 ---
-name: extension-points-implement
-description: "Use when AI agents should work with a WooCommerce extension through the abilities that WooCommerce already registers, with a hook or with the extension's own data, filters or rules, when code uses ExtensibleAbilities, or when an extension's field is missing, ignored or refused in a WooCommerce ability. For an action or an object that only the extension has, use abilities-api-implement."
+name: extensible-abilities-implement
+description: "Use when a WooCommerce extension should add its own data, filters or rules to the abilities that WooCommerce already registers, when code uses ExtensibleAbilities, or when an extension's field is missing, ignored or refused in a WooCommerce ability. To decide what the whole extension needs first, use abilities-plan. For an action or an object that only the extension has, use abilities-api-implement."
 compatibility: "WordPress 7.0+, WooCommerce 11.6+, PHP 7.4+"
 ---
 
-# Extension points for AI agents
+# Extensible abilities
 
 AI agents read and change a store through WooCommerce's abilities, such as `woocommerce/product-update`. With `ExtensibleAbilities`, an extension adds its own fields, filters and rules to them. An agent then sees the extension's data next to WooCommerce's.
 
 ## When to use
 
-The data or the rule belongs to an object that WooCommerce already has abilities for. A subscription is an order, and a bundle is a product. An ability of the extension's own would be redundant there: the agent would find two ways to change the same object.
-
-The constants of `ExtensibleAbilitiesResource`, in `src/Enums/` of the installed WooCommerce, are the list of objects that an extension can add to.
-
-## Use the lightest option
-
-Go down this list, and stop at the first one that does the job:
-
-1. **Nothing.** WooCommerce's abilities do it already.
-2. **A normal hook.** WooCommerce's abilities already read what many hooks add, such as a product type, a coupon type, an order status, a payment gateway or a shipping method. Some filters are made for the abilities, such as the one that lets `woocommerce/order-send-email` send an extension's email again. When a hook is enough, do not add a field for the same thing.
-3. **`ExtensibleAbilities`.** The extension has its own data on an object, or a rule that a hook cannot apply to an agent's change.
-4. **An ability of the extension.** See the next section.
+- An approved plan has fields, filters, validators or callbacks to build.
+- The user named the data or the rule to add. It belongs to an object that WooCommerce already has abilities for: the constants of `ExtensibleAbilitiesResource`, in `src/Enums/` of the installed WooCommerce, are the list.
 
 ## When not to use
 
-Use the [`abilities-api-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-api-implement) skill when an extension point does not fit:
-
-- An action with an effect outside the store, such as capturing a payment or buying a shipping label.
-- An object that only the extension has, such as a payout.
-- Something that has to work on WooCommerce versions below 11.6, when a hook is not enough. `ExtensibleAbilities` needs 11.6.
-
-Many extensions need both. The sweep in step 1 sorts what goes where.
+- Nobody has decided yet what the extension needs. Use [`abilities-plan`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-plan) first.
+- A normal WooCommerce hook is enough, such as for a new order status or product type. WooCommerce's abilities read those already.
+- An action with an effect outside the store, an object that only the extension has, or something that has to work on WooCommerce versions below 11.6. Use [`abilities-api-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-api-implement).
 
 ## Inputs required
 
@@ -42,7 +28,7 @@ Find these yourself:
 - The API reference: the docblocks of `ExtensibleAbilities`, in `src/Abilities/` of the installed WooCommerce, of the three `*Context` classes next to it, and of `ExtensibleAbilitiesResource`. Read them in full before you write code. They say what each callback receives, and what the ID, the type and the query clauses of each resource are.
 - A local site with the extension and WooCommerce 11.6 or newer. [references/testing.md](references/testing.md) has the setup.
 
-When the extension supports versions below 11.6, ask the user: keep that support, or raise the minimum to 11.6? After a sweep, ask it together with the other questions of the list.
+When the extension supports versions below 11.6, ask the user: keep that support, or raise the minimum to 11.6? Skip this when the plan answers it.
 
 ## WooCommerce version support
 
@@ -68,11 +54,15 @@ Name WooCommerce's abilities classes only inside methods that run after the chec
 
 ## Procedure
 
-### 1. Sweep the extension
+### 1. Study each item
 
-Follow [references/sweep.md](references/sweep.md). It finds what a merchant does with the extension, decides how an agent will do each part, and stops for the user's approval. When the user already named the fields or rules, start at its section 2 with those.
+Find in the extension's code:
 
-Do the next steps for the approved items.
+- Where the value is stored: meta, an own table, term meta, an option.
+- The code that saves it in wp-admin. It has the rules, the sanitizing, the default, and what "empty" means. That code does not run for an ability, so the integration needs all of it.
+- Every other place that changes it, and what else happens there: caches, lookup rows, syncs with a service, emails.
+
+When the item does not come from a plan, also check that WooCommerce does not have a field for it already, and ask the user if an agent may change it when merchants preview or approve the change today.
 
 ### 2. Choose the callback for each part
 
@@ -159,8 +149,8 @@ Follow [references/testing.md](references/testing.md):
 
 Report each line with the evidence, or say that it was not checked.
 
-- [ ] Every item of the task or the approved list is done, or has a reason why not.
-- [ ] After a sweep: each request that the list names as a final test works over MCP, asked in a merchant's words.
+- [ ] Every item of the task or the plan is done, or has a reason why not.
+- [ ] Each request that the plan names as a final test works over MCP, asked in a merchant's words.
 - [ ] Each written value was read back from the extension's own storage, not only from the response.
 - [ ] A refused value changes nothing, also not the WooCommerce fields of the same call.
 - [ ] `null` clears, and a call without the field changes nothing.
