@@ -21,7 +21,7 @@ error if one cannot be found or parsed. An approved list from the
 
 An extension point in one of WooCommerce's own abilities does not fit:
 
-- An action with an effect outside the store, such as capturing a payment, buying a shipping label or sending an invoice again.
+- An action with an effect outside the store, such as capturing a payment or buying a shipping label.
 - An object that only the extension has, such as a payout.
 - Something that has to work on WooCommerce versions below 11.6, where extension points are not available.
 
@@ -227,14 +227,15 @@ schema.
 
 If the audit has any write abilities, land them after all reads are in. **First-pass batches default to read-only.** Adding a write widens the agent-facing action surface; the discipline below keeps batch scaffolding from doing so accidentally.
 
-**Explicit write gate — review all four before adding any write ability:**
+**Explicit write gate — review all five before adding any write ability:**
 
 1. **Behavior.** The operation is a genuine state transition (terminal close, refund, void, status change with downstream consequences) — not a mutating GET dressed as a POST and not a setter masquerading as a read. Cross-check against the audit doc's `intent` and `use_case_fit` fields.
 2. **Permission gate.** The cap is enforced at the canonical source recorded in the audit's `permission.source` (the domain / service / admin-action layer, not just the REST controller's `permission_callback`). The ability's `permission_callback` consults that canonical source, not the REST callback by reflex. Cross-link upstream: `wp-abilities-audit/references/capability-gate-tracing.md`.
 3. **Service path.** Shape 3 is mandatory (Phase III table). A shared service class exists for the operation OR is extracted in a `refactor()` commit landed before this write ability's commit.
 4. **Annotations.** Each value reflects the actual behavior, not a copy-paste from the read abilities — `readonly: false`, `destructive: <true|false>` explicit, `idempotent: <true|false>` explicit. The verify skill's adversarial check will catch lies; better to set them honestly the first time.
+5. **Money and one-way actions.** An ability that charges, captures, refunds, pays out or buys takes the amount and the currency as required input, and refuses the call when they differ from the current state. One that cannot be undone says so in its description. A second call with the same input, such as after a timeout, returns the first result and does not act again.
 
-If any of the four review steps surfaces an unknown, pause the write rather than guess. Writes are the most damaging surface to land sloppy.
+If any of the five review steps surfaces an unknown, pause the write rather than guess. Writes are the most damaging surface to land sloppy.
 
 **Read `references/write-ability-template.md` now** — it walks through the write-ability Domain-class shape (Shape 3 is mandatory — shared service, no HTTP-method-as-argument; never the abstract base's `delegate_to_rest_controller()` for writes), the required-input validation pattern, and the schema-defaults gotcha. For the portable input-schema and schema-defaults gotchas, cross-reference `wp-abilities-api`'s `references/input-schema-gotchas.md` if installed.
 

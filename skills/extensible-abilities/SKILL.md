@@ -18,7 +18,7 @@ The constants of `ExtensibleAbilitiesResource`, in `src/Enums/` of the installed
 
 Use the [`abilities-api-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-api-implement) skill when an extension point does not fit:
 
-- An action with an effect outside the store, such as capturing a payment, buying a shipping label or sending an invoice again.
+- An action with an effect outside the store, such as capturing a payment or buying a shipping label.
 - An object that only the extension has, such as a payout.
 - Something that has to work on WooCommerce versions below 11.6. Extension points need 11.6.
 
@@ -33,7 +33,7 @@ Find these yourself:
 - The API reference: the docblocks of `ExtensibleAbilities`, in `src/Abilities/` of the installed WooCommerce, of the three `*Context` classes next to it, and of `ExtensibleAbilitiesResource`. Read them in full before you write code. They say what each callback receives, and what the ID, the type and the query clauses of each resource are.
 - A local site with the extension and WooCommerce 11.6 or newer. [references/testing.md](references/testing.md) has the setup.
 
-Ask the user one question, and only when the extension supports versions below 11.6: keep that support, or raise the minimum to 11.6?
+When the extension supports versions below 11.6, ask the user: keep that support, or raise the minimum to 11.6? After a sweep, ask it together with the other questions of the list.
 
 ## WooCommerce version support
 
@@ -77,16 +77,17 @@ Do the next steps for the approved items.
 | Check a rule on a calculated value, such as an order total | `register_after_save()` |
 | Write data that depends on several saved objects, or clean up after deleted ones | `register_after_save()` |
 | Send an email, call a service, charge, clear a cache | `register_after_complete()` |
+| Keep a second copy of a WooCommerce value in step, when the call sends no field of yours | WooCommerce's hook that runs before the object is saved |
 | Let agents search by a value | `register_query_filter()` |
 | Load own-table or term data for a whole list | `register_prime()` |
 
 ### 3. Write the integration
 
-Use [assets/example/my-gift-options.php](assets/example/my-gift-options.php) as a reference. It is a working plugin that uses every row of the table.
+Use [assets/example/my-gift-options.php](assets/example/my-gift-options.php) as a reference. It is a working plugin that uses every row of the table except the last one.
 
 - Hook `woocommerce_extensible_abilities_init`, with the pattern from "WooCommerce version support".
 - Put it in one class that follows the extension's own structure and naming. Hook it where the extension loads on every request, not only in wp-admin.
-- Reuse the extension's getters, setters, sanitizers and rules. When a rule exists only inside the wp-admin save, move it to a method that both call. When a setter also saves, split it: one method sets the value, and the old one calls it and saves.
+- Reuse the extension's getters, setters, sanitizers and rules. When a rule exists only inside the wp-admin save, move it to a method that both call. When a setter also saves, split it: one method sets the value, and the old one calls it and saves. When a getter loads the object by its ID, split it too: it returns the old data during a write, and runs a query for each object of a list.
 - Choose one `namespace` for all registrations, such as the extension's slug. The namespace and the field names are lowercase slugs, so `ageGroup` becomes `age_group`.
 
 For each writable field, decide:
@@ -94,7 +95,7 @@ For each writable field, decide:
 - **How is it cleared?** When the value can be removed, accept `null` with an `anyOf`, and make `null` do what an empty form field does. Check it for each kind of value: a cast can turn `null` into `0` or `no`.
 - **Which objects have it?** A field applies to every object of its resource, such as every product. When only some have the value, such as only variable products, list them in `object_types`. WooCommerce then leaves the field out of the others, and refuses a write to them.
 - **What happens when it is not sent?** Nothing changes. Never write a default for a field that the call did not send.
-- **What does a sent list do?** Follow what the extension does today, and say in the description whether the list replaces the stored one or adds to it. When reading hides part of an entry, such as an email address, make sure that an agent can send the entry back without losing the hidden part.
+- **What does a sent list do?** Follow what the extension does today, and say in the description whether the list replaces the stored one or adds to it. When it adds, an agent also needs a way to remove one entry, such as a second field with the IDs to delete. When reading hides part of an entry, such as an email address, make sure that an agent can send the entry back without losing the hidden part.
 - **What does wp-admin do with a value that does not fit?** It often corrects the value and shows a notice. An agent does not see that notice, so it would report a value that was never stored. Refuse the value instead, and name one that would be accepted.
 
 For each callback that runs on a write, remember:
@@ -107,7 +108,7 @@ For each callback that runs on a write, remember:
 For each filter, decide:
 
 - **Which question does it answer?** Add a filter for a question that a merchant asks, such as "which products have no gift message?". One filter with an `enum` is better than one filter per field.
-- **What does "no value" look like in storage?** An edited object often has an empty string, and one that was never edited has no meta. Match both:
+- **What does "no value" look like in storage?** An edited object often has an empty string, and one that was never edited has no meta. A list can also be stored as an empty array. Match each form that the extension's code can store:
 
   ```php
   'meta_query' => array(
@@ -135,14 +136,14 @@ Write the descriptions and errors for an agent that knows nothing about the exte
 
 The extension may already have an ability that reads or writes the same data. With both, an agent has two ways to do one job.
 
-- **WooCommerce 11.6 or newer:** do not register the old ability. When it also does something that the new fields do not, keep it, and remove only the part that they replace.
+- **WooCommerce 11.6 or newer:** do not register the old ability. First compare what both return, and search the extension for code that calls the old one by name or by class. When it also does something that the new fields do not, keep it, and remove only the part that they replace.
 - **Older versions:** register it as before, because the new fields do not exist there. Put the version check where the extension registers its abilities.
 
 ### 5. Test it
 
 Follow [references/testing.md](references/testing.md):
 
-1. PHPUnit tests in the extension's own suite.
+1. PHPUnit tests in the extension's own suite. When it has none, ask the user if you should add one.
 2. Calls over MCP to a local site, as an agent makes them. This is the only step that shows whether a real client accepts the schemas.
 
 ## Verification
@@ -159,7 +160,7 @@ Report each line with the evidence, or say that it was not checked.
 - [ ] An after-complete callback runs once for a kept change, and not for a refused one.
 - [ ] wp-admin saves the same values as before.
 - [ ] On a WooCommerce version below 11.6, the extension does what the developer decided.
-- [ ] Orders: the tests pass with High-Performance Order Storage on and off.
+- [ ] Orders: the tests pass with High-Performance Order Storage on and off. `references/testing.md` says how to switch it.
 - [ ] Payments: a refused refund never reaches the gateway.
 
 ## Failure modes
@@ -173,7 +174,7 @@ Report each line with the evidence, or say that it was not checked.
 | A whole list fails | A `get_callback` threw, or one stored value does not match `output_schema` |
 | A fatal error on an older version | A WooCommerce abilities class is named in a constant or a property default |
 | A validator sees an old price or total | The save calculates it. Move the rule to `register_after_save()` |
-| An email went out for a refused change | It is sent from a save or status hook. Move it to `register_after_complete()` |
+| An email or a charge went out for a refused change | It runs on a save or status hook, before the change is final. What only an ability starts belongs in `register_after_complete()` |
 | A client lists no tools at all | One schema is not valid JSON Schema. Check it with a strict client |
 | An order hook reads the old lines | `woocommerce_update_order` runs before the lines are saved. Use the order that the hook passes |
 

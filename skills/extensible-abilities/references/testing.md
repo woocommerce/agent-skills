@@ -71,6 +71,15 @@ public function test_refused_value_changes_nothing(): void {
 - After WooCommerce loads, call `wc_transaction_query( 'start' )` once. The test case undoes the data of each test with a transaction. An ability has a transaction of its own, and its commit would also commit the data of the test, which the next tests then find.
 - Create the extension's own tables. Activation hooks do not run there.
 
+**With both ways of storing orders**
+
+WooCommerce stores orders in its own tables (High-Performance Order Storage) or as posts. Switch before you create test orders, because the switch is refused while orders are not in both places:
+
+```bash
+wp wc hpos enable
+wp wc hpos disable
+```
+
 **On more than one version**
 
 - When the extension supports versions below 11.6, skip these tests there. Check in the output that they run on 11.6.
