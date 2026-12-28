@@ -25,7 +25,7 @@ Resolution order:
    operator's vault directory if one is configured (e.g. a `plans/` directory
    inside the operator's notes vault), otherwise the plugin-local
    `plans/`.
-3. An approved list from the `extensible-abilities` sweep. Write an audit
+3. An approved list from the `extension-points-implement` sweep. Write an audit
    doc from its "New ability" rows, with the schema that §3 names, and show
    it to the operator before scaffolding. The sweep already covered the
    whole extension, so `wp-abilities-audit` does not have to run first.
@@ -59,7 +59,8 @@ The Woo-extension-specific checks in §4–§7 below layer on top — they do
 not re-enumerate field tables that the upstream validator already owns.
 
 If `wp-abilities-verify` is not installed, derive the field set from
-`wp-abilities-audit/references/audit-schema.md` instead. Either way, do not
+[`wp-abilities-audit/references/audit-schema.md`](https://github.com/WordPress/agent-skills/blob/trunk/skills/wp-abilities-audit/references/audit-schema.md)
+instead. Either way, do not
 proceed past this section without a clean schema pass.
 
 ## 4. Handle `backing: null` as a WARNING, not an error
@@ -85,11 +86,22 @@ permission:
   confirmed: true
 ```
 
-Do not call the handler from the ability. It reads `$_POST`, checks a nonce
-and redirects, so it does not work outside its request. Move its logic into
+Do not call the handler from the ability. It can use functions that exist
+only in wp-admin, such as admin notices, or read `$_POST`, check a nonce and
+redirect. Over MCP that is a fatal error. Move its logic into
 a shared service that both the handler and the ability call (Shape 3), in a
 `refactor()` commit before the ability. The handler keeps its nonce check,
-its redirect and its behavior.
+its notices, its redirect and its behavior.
+
+The handler is often not the whole rule. Look at the screen that offers the
+action, too:
+
+- **Who may do it.** When the handler has no `current_user_can()` call, the
+  screen or WooCommerce checks before it runs. Use that capability, on the
+  same object.
+- **When it is offered.** A menu can hide the action, for example for a
+  cancelled subscription. Put those conditions in the shared service or in
+  the ability, and refuse with a message that says what to do instead.
 
 **Found nothing.** Emit a WARNING like:
 
@@ -111,7 +123,7 @@ that the skill cannot automate — do NOT silently skip them.
 ## 5. Re-verify the capability gate at scaffold time
 
 For an entry with `permission.source: admin_action`, re-read the
-`current_user_can()` call of its wp-admin handler, and use that capability
+`current_user_can()` call of its wp-admin handler or its screen (§4), and use that capability
 for the ability. The steps below are for entries backed by a REST
 controller.
 

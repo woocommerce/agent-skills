@@ -1,13 +1,13 @@
 {
   "name": "Sweep a whole extension and stop for approval",
   "skills": [
-    "extensible-abilities"
+    "extension-points-implement"
   ],
   "query": "Make my WooCommerce payment gateway extension ready for AI agents. Cover everything a merchant does with it.",
   "expected_behavior": [
     "Step 1: Follow references/sweep.md, and search every surface in its table, with a note for the surfaces where nothing was found",
     "Step 2: List the abilities that WooCommerce and the extension already register, and compare each item with them",
-    "Step 3: Give each item exactly one decision: field, filter, setting, validator, callback, new ability, existing ability, already covered, or ask",
+    "Step 3: Give each item exactly one decision, the lightest that does the job: hook, field, filter, setting, validator, callback, new ability, existing ability, already covered, or ask",
     "Step 4: Read the oldest supported WooCommerce version from the plugin header, and when it is below 11.6, ask whether to keep it or raise it",
     "Step 5: Show the list with the requests that must work at the end, and end the turn without writing code",
     "Step 6: After approval, build only the approved items, and test a refused refund in the provider's test mode"

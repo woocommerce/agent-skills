@@ -27,15 +27,15 @@ When you cannot open something, such as the user guide, say so in the list, beca
 
 ## 2. Decide each item
 
-Write each item as a job of the merchant, such as "capture an authorized payment", not as a function. Values that a merchant sees or changes together, such as a length and its unit, are one item. Give each item exactly one decision:
+Write each item as a job of the merchant, such as "capture an authorized payment", not as a function. Values that a merchant sees or changes together, such as a length and its unit, are one item. Give each item exactly one decision, the lightest one that does the job:
 
 | Decision | When |
 |---|---|
-| Field | A value on an object that WooCommerce has abilities for. Say read-only or writable |
+| Hook | A normal WooCommerce hook is enough, because the ability already reads what it adds: a value in a list, such as an order status, or an email that can be sent again. Name the hook |
+| Field | A value of the extension on an object that WooCommerce has abilities for. Say read-only or writable |
 | Filter | A question that a merchant asks about a list, such as "which orders are not captured?" |
 | Setting | A store-wide option that WooCommerce's settings abilities can reach. An option on another screen, such as a screen built with React or the page of a payment gateway, is a new ability |
 | Validator | A rule that a WooCommerce ability could break: one about the whole object, or about several values that have to fit together, such as a start and an end date. A rule about one value belongs in the row of its field |
-| WooCommerce filter | A WooCommerce ability that extensions can add to in another way, such as an email that `woocommerce/order-send-email` can send again |
 | Callback | Something that must happen when WooCommerce changes the object, such as a sync, or a second copy of a price. When it belongs to one field, such as a cache clear, name it in the row of that field |
 | New ability | An action with an outside effect, or data that WooCommerce's abilities cannot reach. The `abilities-api-implement` skill builds it |
 | Existing ability | The extension's ability does the job today. Say if it stays, changes, or is replaced by a field, a filter or an ability of WooCommerce |

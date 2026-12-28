@@ -14,7 +14,7 @@ integration harness, open the PR.
 
 Hard handoff — this skill requires a valid audit doc and exits with an
 error if one cannot be found or parsed. An approved list from the
-`extensible-abilities` sweep also works: `references/audit-precondition.md`
+`extension-points-implement` sweep also works: `references/audit-precondition.md`
 §1 says how to turn it into an audit doc.
 
 ## When to use
@@ -27,7 +27,7 @@ An extension point in one of WooCommerce's own abilities does not fit:
 
 ## When not to use
 
-The data or the rule belongs to an object that WooCommerce already has abilities for, such as a product or an order. Use the [`extensible-abilities`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/extensible-abilities) skill, which adds the extension's fields, filters and rules to WooCommerce's abilities. A separate ability would give agents two ways to change the same object.
+The data or the rule belongs to an object that WooCommerce already has abilities for, such as a product or an order. Use the [`extension-points-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/extension-points-implement) skill, which adds the extension's fields, filters and rules to WooCommerce's abilities. A separate ability would give agents two ways to change the same object.
 
 ## Relationship to the upstream skills
 
@@ -116,6 +116,8 @@ The implementation follows a six-phase sequence. Each phase ends with one or
 more atomic commits.
 
 ### Phase I — Scaffold the coordinator + Domain folder
+
+**The extension already registers abilities:** skip this phase. Add the new class to its registrar, and follow its naming and structure. When its registrar checks for a class in `Automattic\WooCommerce\Internal`, replace that with the check in `references/wc-1009-dependency.md`.
 
 Create:
 
@@ -227,15 +229,16 @@ schema.
 
 If the audit has any write abilities, land them after all reads are in. **First-pass batches default to read-only.** Adding a write widens the agent-facing action surface; the discipline below keeps batch scaffolding from doing so accidentally.
 
-**Explicit write gate — review all five before adding any write ability:**
+**Explicit write gate — review all six before adding any write ability:**
 
 1. **Behavior.** The operation is a genuine state transition (terminal close, refund, void, status change with downstream consequences) — not a mutating GET dressed as a POST and not a setter masquerading as a read. Cross-check against the audit doc's `intent` and `use_case_fit` fields.
 2. **Permission gate.** The cap is enforced at the canonical source recorded in the audit's `permission.source` (the domain / service / admin-action layer, not just the REST controller's `permission_callback`). The ability's `permission_callback` consults that canonical source, not the REST callback by reflex. Cross-link upstream: `wp-abilities-audit/references/capability-gate-tracing.md`.
 3. **Service path.** Shape 3 is mandatory (Phase III table). A shared service class exists for the operation OR is extracted in a `refactor()` commit landed before this write ability's commit.
 4. **Annotations.** Each value reflects the actual behavior, not a copy-paste from the read abilities — `readonly: false`, `destructive: <true|false>` explicit, `idempotent: <true|false>` explicit. The verify skill's adversarial check will catch lies; better to set them honestly the first time.
-5. **Money and one-way actions.** An ability that charges, captures, refunds, pays out or buys takes the amount and the currency as required input, and refuses the call when they differ from the current state. One that cannot be undone says so in its description. A second call with the same input, such as after a timeout, returns the first result and does not act again.
+5. **Money and one-way actions.** An ability that charges, captures, refunds, pays out or buys takes the amount and the currency as required input, and refuses the call when they differ from the current state. One that cannot be undone says so in its description.
+6. **Called twice.** An agent repeats a call after a timeout. An ability that creates something, also something that costs nothing, such as an unpaid order, checks if the first call did it already, and then returns that result or refuses and names it. When wp-admin creates a second one on a second click, ask the user before you keep that.
 
-If any of the five review steps surfaces an unknown, pause the write rather than guess. Writes are the most damaging surface to land sloppy.
+If any of the six review steps surfaces an unknown, pause the write rather than guess. Writes are the most damaging surface to land sloppy.
 
 **Read `references/write-ability-template.md` now** — it walks through the write-ability Domain-class shape (Shape 3 is mandatory — shared service, no HTTP-method-as-argument; never the abstract base's `delegate_to_rest_controller()` for writes), the required-input validation pattern, and the schema-defaults gotcha. For the portable input-schema and schema-defaults gotchas, cross-reference `wp-abilities-api`'s `references/input-schema-gotchas.md` if installed.
 
@@ -300,7 +303,7 @@ freshly-registered ability set and capture two numbers:
 - `tools/list` token cost for the plugin's `<plugin-slug>/*` namespace (all abilities sharing the extension's ability-ID prefix; see `woo-extension-primitives.md` §1).
 - Per-ability average.
 
-**Budget gate.** If `tools/list` exceeds ~2,000 tokens for the plugin:
+**Budget gate.** When the extension was over the budget before your change, report both numbers and continue. If your change takes `tools/list` over ~2,000 tokens for the plugin:
 
 1. PAUSE before opening the PR. The plugin's ability surface is too large.
 2. The right redesign axis is the **projection layer** (e.g. switch to a

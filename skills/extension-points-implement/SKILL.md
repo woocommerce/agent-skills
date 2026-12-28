@@ -1,10 +1,10 @@
 ---
-name: extensible-abilities
-description: "Use when a WooCommerce extension should add its own data, filters or rules to the abilities that WooCommerce already registers, when code uses ExtensibleAbilities, or when an extension's field is missing, ignored or refused in a WooCommerce ability. For an action or an object that only the extension has, use abilities-api-implement."
+name: extension-points-implement
+description: "Use when AI agents should work with a WooCommerce extension through the abilities that WooCommerce already registers, with a hook or with the extension's own data, filters or rules, when code uses ExtensibleAbilities, or when an extension's field is missing, ignored or refused in a WooCommerce ability. For an action or an object that only the extension has, use abilities-api-implement."
 compatibility: "WordPress 7.0+, WooCommerce 11.6+, PHP 7.4+"
 ---
 
-# Extensible abilities
+# Extension points for AI agents
 
 AI agents read and change a store through WooCommerce's abilities, such as `woocommerce/product-update`. With `ExtensibleAbilities`, an extension adds its own fields, filters and rules to them. An agent then sees the extension's data next to WooCommerce's.
 
@@ -14,13 +14,22 @@ The data or the rule belongs to an object that WooCommerce already has abilities
 
 The constants of `ExtensibleAbilitiesResource`, in `src/Enums/` of the installed WooCommerce, are the list of objects that an extension can add to.
 
+## Use the lightest option
+
+Go down this list, and stop at the first one that does the job:
+
+1. **Nothing.** WooCommerce's abilities do it already.
+2. **A normal hook.** WooCommerce's abilities already read what many hooks add, such as a product type, a coupon type, an order status, a payment gateway or a shipping method. Some filters are made for the abilities, such as the one that lets `woocommerce/order-send-email` send an extension's email again. When a hook is enough, do not add a field for the same thing.
+3. **`ExtensibleAbilities`.** The extension has its own data on an object, or a rule that a hook cannot apply to an agent's change.
+4. **An ability of the extension.** See the next section.
+
 ## When not to use
 
 Use the [`abilities-api-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-api-implement) skill when an extension point does not fit:
 
 - An action with an effect outside the store, such as capturing a payment or buying a shipping label.
 - An object that only the extension has, such as a payout.
-- Something that has to work on WooCommerce versions below 11.6. Extension points need 11.6.
+- Something that has to work on WooCommerce versions below 11.6, when a hook is not enough. `ExtensibleAbilities` needs 11.6.
 
 Many extensions need both. The sweep in step 1 sorts what goes where.
 

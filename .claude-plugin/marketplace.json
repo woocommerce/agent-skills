@@ -6,8 +6,8 @@
   },
   "plugins": [
     {
-      "name": "woocommerce-extensible-abilities",
-      "source": "./skills/extensible-abilities",
+      "name": "woocommerce-extension-points",
+      "source": "./skills/extension-points-implement",
       "description": "Connect a WooCommerce extension to WooCommerce's abilities, and test it over MCP on a local site."
     }
   ]

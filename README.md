@@ -22,19 +22,19 @@ Agent Skills solve this by giving AI assistants **expert-level WooCommerce-exten
 | Skill | What it teaches |
 |-------|-----------------|
 | **abilities-api-implement** | Register an extension's own abilities, for what extension points can't do. End-to-end implementation playbook for registering [WordPress Abilities API](https://github.com/WordPress/abilities-api) capabilities in a WooCommerce extension. Covers audit-precondition, Domain class shape, loader-only registrar, paginated output envelope, in-plugin contract tests, and the WC 10.9 dependency boundary. |
-| **extensible-abilities** | Add an extension's data, filters and rules to the abilities that WooCommerce already has. Use it where an ability of the extension's own would be redundant. For WooCommerce 11.6 and newer. |
+| **extension-points-implement** | Add an extension's data, filters and rules to the abilities that WooCommerce already has. Use it where an ability of the extension's own would be redundant. For WooCommerce 11.6 and newer. |
 | **woocommerce-stale-pr-audit** | Evidence-backed review of a frozen WooCommerce pull-request cohort using a configurable inactivity threshold, current-trunk and linked-issue analysis, representative user-flow testing, proposed actions, and a private checklist report. |
 
 More skills will land as the repo grows.
 
 ## Quick Start
 
-### Install extensible-abilities with its MCP connection (Claude Code)
+### Install extension-points-implement with its MCP connection (Claude Code)
 
 This installs the skill, and connects Claude Code to a local test site so it can call the abilities:
 
 ```bash
-claude plugin install woocommerce-extensible-abilities --marketplace woocommerce/agent-skills
+claude plugin install woocommerce-extension-points --marketplace woocommerce/agent-skills
 ```
 
 Then run `/plugin` and enter the URL of the site, a user and an application password. The skill's `references/testing.md` says how to prepare the site, and how to connect other clients.

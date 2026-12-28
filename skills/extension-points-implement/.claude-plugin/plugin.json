@@ -1,5 +1,5 @@
 {
-  "name": "woocommerce-extensible-abilities",
+  "name": "woocommerce-extension-points",
   "description": "Connect a WooCommerce extension to WooCommerce's abilities, and test it over MCP on a local site.",
   "version": "0.1.0",
   "author": { "name": "WooCommerce" },
