@@ -23,6 +23,8 @@ Write abilities MUST use Shape 3 (shared service class) and not Shape 2 (delegat
 
 The grouping rule: extract the service first (its own atomic refactor commit), then register the ability on top of it. Never land a write ability backed by `Abstract<Plugin>Ability::delegate_to_rest_controller()` — that's the anti-pattern this section exists to flag.
 
+A write that exists only in a wp-admin handler has its logic moved into a service first: see `audit-precondition.md` §4.
+
 If the audit doc proposes a write whose backing controller has no extractable service layer (the business logic IS the REST handler), PAUSE and ask the user. Two valid paths: (a) extract the service in this PR as a prerequisite refactor; (b) defer the write to a follow-up PR after the service extraction lands. Do not silently fall back to Shape 2 for writes.
 
 ## Annotation shape — every value explicitly asserted
@@ -290,7 +292,7 @@ If the backing controller would accept a missing field as "use its own default",
 
 ### Setup guard
 
-Same as the read template — `setUp()` skips if `AbilitiesLoader` is absent.
+Same as the read template — `setUp()` skips if `AbilityDefinition` is absent.
 
 ### Test 1 — shape with explicit-false assertions on every annotation
 

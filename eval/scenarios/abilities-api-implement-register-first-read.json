@@ -16,7 +16,7 @@
     "Domain class names match the convention from registrar-template.md",
     "Tests assert all three annotations (readonly, destructive, idempotent) explicitly",
     "Feature flag is wired as rollout posture (default off), not as the structural gate",
-    "Structural gate is the class_exists() check on the WC 10.9 AbilitiesLoader, not the feature flag",
+    "Structural gate is the interface_exists() check on the public WC 10.9 AbilityDefinition, not the feature flag",
     "Skill references upstream WordPress/agent-skills skills (wp-abilities-audit, wp-abilities-verify) rather than duplicating their teaching"
   ]
 }

@@ -196,8 +196,8 @@ Test class lives at `tests/.../Domain/<Name>Test.php`. The `setUp()` skip guard 
 ```php
 public function setUp(): void {
     parent::setUp();
-    if ( ! class_exists( '\\Automattic\\WooCommerce\\Internal\\Abilities\\AbilitiesLoader' ) ) {
-        $this->markTestSkipped( 'WooCommerce 10.9 AbilitiesLoader required for these tests.' );
+    if ( ! interface_exists( '\\Automattic\\WooCommerce\\Abilities\\AbilityDefinition' ) ) {
+        $this->markTestSkipped( 'WooCommerce 10.9 required for these tests.' );
     }
 }
 ```
