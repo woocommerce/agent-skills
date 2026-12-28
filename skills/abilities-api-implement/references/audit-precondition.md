@@ -25,7 +25,12 @@ Resolution order:
    operator's vault directory if one is configured (e.g. a `plans/` directory
    inside the operator's notes vault), otherwise the plugin-local
    `plans/`.
-3. If neither resolves, ERROR with guidance to run the `wp-abilities-audit`
+3. The extension has no REST controllers. `wp-abilities-audit` does not
+   cover that case, so write the audit doc yourself: the same format and the
+   same fields (§3), with an entry for each action that the operator wants,
+   taken from its wp-admin handler (§4). Leave the "Controller Inventory"
+   empty and say why. Show it to the operator before scaffolding.
+4. If none of these applies, ERROR with guidance to run the `wp-abilities-audit`
    skill from WordPress/agent-skills first (or a locally-installed
    equivalent).
 
