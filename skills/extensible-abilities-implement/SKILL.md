@@ -32,7 +32,7 @@ When the extension supports versions below 11.6, ask the user: keep that support
 
 ## WooCommerce version support
 
-**The extension keeps support for versions below 11.6:** check the version first in the callback. Stores on older versions keep the extension, without this integration.
+**The extension keeps support for versions below 11.6:** check the version first in the callback. Stores on older versions keep the extension, without these fields. Step 4 says how to fill that gap.
 
 ```php
 add_action( 'woocommerce_extensible_abilities_init', array( 'My_Extension_Abilities', 'register' ) );
@@ -131,12 +131,20 @@ Write the descriptions and errors for an agent that knows nothing about the exte
 - In `input_schema`, a list has `maxItems` and a text has `maxLength`. Use the limit of the service or the column that receives the value.
 - `output_schema` accepts every value that can be stored. One old value outside it fails the whole list, so leave out `enum` and limits there, and return `null` for a value that cannot be read.
 
-### 4. Remove the abilities that this replaces
+### 4. Give each version one way to do the job
 
-The extension may already have an ability that reads or writes the same data. With both, an agent has two ways to do one job.
+Below 11.6, only an ability of the extension can read or write this data. From 11.6 on, the new fields do it, and with both an agent has two ways to do one job.
 
 - **WooCommerce 11.6 or newer:** do not register the old ability. First compare what both return, and search the extension for code that calls the old one by name or by class. When it also does something that the new fields do not, keep it, and remove only the part that they replace.
-- **Older versions:** register it as before, because the new fields do not exist there. Put the version check where the extension registers its abilities.
+- **Older versions:** register it as before, because the new fields do not exist there. When the extension has no such ability, add the temporary ones that the plan names, with [`abilities-api-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-api-implement). Use the same names, units and values as the new fields. Put the version check where the extension registers its abilities:
+
+```php
+if ( version_compare( WC_VERSION, '11.6.0-dev', '<' ) ) {
+	// Register the abilities that the new fields replace here.
+}
+```
+
+- **When `WC requires at least` becomes 11.6:** delete these abilities and both version checks. Say so in a comment next to the check, so that the next developer finds it.
 
 ### 5. Test it
 
@@ -158,7 +166,7 @@ Report each line with the evidence, or say that it was not checked.
 - [ ] A list makes one query for own-table and term data, whatever its length. Compare the number of queries for 2 and for 10 objects.
 - [ ] An after-complete callback runs once for a kept change, and not for a refused one.
 - [ ] wp-admin saves the same values as before.
-- [ ] On a WooCommerce version below 11.6, the extension does what the developer decided.
+- [ ] On a WooCommerce version below 11.6, the extension does what the developer decided. The abilities that fill the gap are there, and they are gone on 11.6.
 - [ ] Orders: the tests pass with High-Performance Order Storage on and off. `references/testing.md` says how to switch it.
 - [ ] Payments: a refused refund never reaches the gateway.
 

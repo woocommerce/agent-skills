@@ -19,7 +19,7 @@ When the user already named the fields, rules or actions to build, go to the ski
 
 - The extension's code.
 - The code of WooCommerce 11.6 or newer, or a local site that runs it.
-- The oldest WooCommerce version that the extension supports: `WC requires at least` in the header of its main file. When it is below 11.6, ask with the other questions of the plan: keep that support, or raise the minimum to 11.6?
+- The oldest WooCommerce version that the extension supports: `WC requires at least` in the header of its main file. When it is below 11.6, ask with the other questions of the plan: keep that support, or raise the minimum to 11.6? With that support, the plan also fills the gap on older stores with temporary abilities.
 
 ## Use the lightest option
 
@@ -92,6 +92,12 @@ Compare with the abilities on the site, not from memory: `mcp-adapter-discover-a
 
 **For each new ability,** find the code that does the job today, such as the handler of the wp-admin button, and the capability that it checks. Put both in the plan. After the approval, these rows are the input for the audit that `abilities-api-implement` starts from. An action does not need a REST route: that skill says how to write the audit without one.
 
+**When the extension keeps support for versions below 11.6,** agents on those stores do not see its fields and filters. List the temporary abilities that fill the gap until the minimum is 11.6:
+
+- Start from the requests that merchants make most. Join the fields and filters that one request needs into one ability, instead of one ability for each field.
+- When the extension already has an ability for the job, keep that one on older versions. Do not add another.
+- They need WooCommerce 10.9 or newer. On older versions, nothing is registered.
+
 **For all of them:**
 
 - A hook of the extension that charges, sends an email or calls a service when WooCommerce saves an object also runs for an agent's change. When another extension then refuses the change, WooCommerce undoes the save, but not the charge or the email. Name each of these hooks in the plan.
@@ -111,6 +117,7 @@ Under it, add:
 
 - The rules of each writable field: what wp-admin does with a wrong value, and what the field will do.
 - Two or three requests in a merchant's words that fail today and must work at the end, such as "Which orders have an open dispute?". They become the final test.
+- The temporary abilities for versions below 11.6, each with the fields and filters that replace it. When a field or a filter has none, say that older stores go without it.
 - The surfaces where you found nothing.
 - The questions that only the user can answer, also the one about the WooCommerce version. Always ask about each action that moves money or cannot be undone, and about each "Ask" row.
 - Anything that the API cannot express, with the exact call that you would need.
@@ -118,9 +125,9 @@ Under it, add:
 Then end your turn, and wait for the user to approve or change the plan. After that, build only the approved items:
 
 - Fields, filters, validators and callbacks: `extensible-abilities-implement`.
-- New abilities: `abilities-api-implement`.
+- New abilities, and the temporary ones for versions below 11.6: `abilities-api-implement`.
 - Hooks and settings: add them in the extension's own code. They need no other skill.
-- Existing abilities that a field or a filter replaces: remove them together with that field or filter.
+- Existing abilities that a field or a filter replaces: stop registering them on WooCommerce 11.6 and newer, in the same change that adds that field or filter.
 
 The plan does not have to be perfect the first time. When a missing item turns up while you build, add it and ask.
 
