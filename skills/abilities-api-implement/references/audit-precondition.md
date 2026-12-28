@@ -25,13 +25,7 @@ Resolution order:
    operator's vault directory if one is configured (e.g. a `plans/` directory
    inside the operator's notes vault), otherwise the plugin-local
    `plans/`.
-3. An approved list from the `extension-points-implement` sweep. Write an audit
-   doc from its "New ability" rows, with the schema that §3 names, and show
-   it to the operator before scaffolding. The sweep already covered the
-   whole extension, so `wp-abilities-audit` does not have to run first.
-   This is also the way in for an extension without REST controllers, which
-   `wp-abilities-audit` does not cover.
-4. If none resolves, ERROR with guidance to run the `wp-abilities-audit`
+3. If neither resolves, ERROR with guidance to run the `wp-abilities-audit`
    skill from WordPress/agent-skills first (or a locally-installed
    equivalent).
 

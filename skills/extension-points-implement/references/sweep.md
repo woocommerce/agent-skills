@@ -62,7 +62,7 @@ Compare with the abilities on the site, not from memory: `mcp-adapter-discover-a
 
 **For each setting,** follow WooCommerce's documentation on [opting a setting into abilities](https://github.com/woocommerce/woocommerce/blob/trunk/docs/extensions/settings-and-config/extend-wc-settings-page.md#opt-a-setting-into-abilities). It also says which settings to keep read-only or out. The settings page has to be registered on every request, not only in wp-admin. What the extension does when its settings form is saved, such as cleaning the value or clearing a cache, has to run on every request too. The same goes for WooCommerce's own settings that the extension reacts to.
 
-**For each new ability,** find the code that does the job today, such as the handler of the wp-admin button, and the capability that it checks. `abilities-api-implement` starts from those two, and the action does not need a REST route.
+**For each new ability,** find the code that does the job today, such as the handler of the wp-admin button, and the capability that it checks. Put both in the list. After the approval, `wp-abilities-audit` turns these rows into the audit that `abilities-api-implement` starts from. The action does not need a REST route.
 
 **For all of them:**
 

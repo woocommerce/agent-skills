@@ -13,9 +13,7 @@ phases: scaffold the registrar, land one commit per ability, run the
 integration harness, open the PR.
 
 Hard handoff — this skill requires a valid audit doc and exits with an
-error if one cannot be found or parsed. An approved list from the
-`extension-points-implement` sweep also works: `references/audit-precondition.md`
-§1 says how to turn it into an audit doc.
+error if one cannot be found or parsed.
 
 ## When to use
 
