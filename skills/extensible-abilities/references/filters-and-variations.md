@@ -28,5 +28,5 @@ Add a filter for a question that a merchant would ask, such as "which products h
 - `products-query` leaves variations out unless the call sends `type: "variation"`. Say in the filter's description when it is about variations.
 - Variations have no `product_type` term, so a `tax_query` on the type drops them.
 - When the data is on variations, an agent that lists the parent does not see it. For a read-only list, such as problems found, the parent can include the entries of its variations, each with its ID.
-- When a variation follows its parent, say so in the description, and refuse a write on the variation in `validate_callback` with a message that names the parent.
+- When variations never have their own value, exclude them with `object_types`, and say in the description that they follow the parent. When only some of them follow it, refuse the write in `validate_callback` with a message that names the parent.
 - A variation that is created with its parent has no parent ID yet. Read the parent from `$context->primary()`.

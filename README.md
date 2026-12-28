@@ -22,7 +22,7 @@ Agent Skills solve this by giving AI assistants **expert-level WooCommerce-exten
 | Skill | What it teaches |
 |-------|-----------------|
 | **abilities-api-implement** | End-to-end implementation playbook for registering [WordPress Abilities API](https://github.com/WordPress/abilities-api) capabilities in a WooCommerce extension. Covers audit-precondition, Domain class shape, loader-only registrar, paginated output envelope, in-plugin contract tests, and the WC 10.9 dependency boundary. |
-| **extensible-abilities** | Add an extension's fields, filters and rules to WooCommerce's own abilities, such as `woocommerce/product-update`, and test them with PHPUnit and over MCP. For WooCommerce 11.6 and newer. |
+| **extensible-abilities** | Make a WooCommerce extension ready for AI agents. Find everything a merchant does with it, add its fields, filters and rules to WooCommerce's own abilities, such as `woocommerce/product-update`, register its own abilities for the other actions, and test it all with PHPUnit and over MCP. For WooCommerce 11.6 and newer. |
 | **woocommerce-stale-pr-audit** | Evidence-backed review of a frozen WooCommerce pull-request cohort using a configurable inactivity threshold, current-trunk and linked-issue analysis, representative user-flow testing, proposed actions, and a private checklist report. |
 
 More skills will land as the repo grows.

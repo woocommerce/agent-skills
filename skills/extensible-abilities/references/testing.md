@@ -6,6 +6,7 @@
 - PHPUnit tests
 - Connect your agent over MCP
 - Calls to make
+- Extensions that take payments
 
 ## Set up a local site
 
@@ -17,15 +18,9 @@ Use any local WordPress site with the extension active, such as wp-env, WordPres
    wp plugin install https://github.com/woocommerce/woocommerce/releases/download/nightly/woocommerce-trunk-nightly.zip --force --activate
    ```
 
-   If `wp plugin get woocommerce --field=version` prints a version below `11.6.0-dev`, the integration does nothing. For the test, change the version in that copy of WooCommerce, in `woocommerce.php` and in `includes/class-woocommerce.php`. Do not lower the version in the extension.
+   Check that `wp plugin get woocommerce --field=version` prints `11.6.0-dev` or newer.
 
-2. Turn the feature on:
-
-   ```bash
-   wp option update woocommerce_feature_extensible_abilities_enabled yes
-   ```
-
-3. Install the MCP Adapter:
+2. Install the MCP Adapter:
 
    ```bash
    wp plugin install mcp-adapter --activate
@@ -59,12 +54,6 @@ public function test_refused_value_changes_nothing(): void {
 ```
 
 - Set the current user to one who may make the change, such as an administrator.
-- Turn the feature on in the test bootstrap, before WooCommerce loads:
-
-  ```php
-  tests_add_filter( 'pre_option_woocommerce_feature_extensible_abilities_enabled', static fn() => 'yes' );
-  ```
-
 - At the end of the bootstrap, call `wp_get_abilities()` once. It registers the abilities before the first test. `WP_UnitTestCase` restores the action counts after each test, so without this call a later test can register everything again, and fails with "already registered".
 - Create the extension's own tables in the bootstrap. Activation hooks do not run there.
 - Skip these tests when the installed WooCommerce does not have the API, and check in the output that they really ran where it does.
@@ -132,3 +121,36 @@ The server has three tools. Pass the ability name as `ability_name`:
    - Use each filter.
 
 After each write, read the value from the extension's storage too, with WP-CLI or in wp-admin. A response can be right while the storage is wrong.
+
+## Extensions that take payments
+
+A PHPUnit test with a fake gateway does not show what the provider receives. Use the provider's test mode, with test keys only, and real test payments made through the checkout of the local site.
+
+1. **A normal refund.** Call `woocommerce/order-refund-create` with `id`, `amount` and `refund_payment: true`. Check that the provider's dashboard shows one refund, and that the order has the same amount.
+2. **A refund that another extension refuses.** Add this as a file in `wp-content/mu-plugins`, and send a refund for another test order:
+
+   ```php
+   <?php
+   use Automattic\WooCommerce\Abilities\ExtensibleAbilities;
+   use Automattic\WooCommerce\Enums\ExtensibleAbilitiesResource;
+
+   add_action(
+   	'woocommerce_extensible_abilities_init',
+   	static function () {
+   		ExtensibleAbilities::register_validator(
+   			array(
+   				'resource'  => ExtensibleAbilitiesResource::ORDER_REFUND,
+   				'namespace' => 'refuse-refunds-test',
+   				'callback'  => static fn() => new WP_Error( 'refused', 'Refused for a test.' ),
+   			)
+   		);
+   	}
+   );
+   ```
+
+   The call must fail, the order must have no new refund, and the provider's dashboard must show none. A refund at the provider means that the extension sends it from a hook that runs too early. Remove the file after the test.
+
+3. **A refund that the provider refuses**, such as one for a payment that was already refunded in its dashboard. The call must fail with a message that an agent understands, and the order must have no new refund.
+4. **Capture and release,** when the gateway supports them: do each once with the extension's own ability, and once through the order status that starts it. The payment must be captured once.
+
+Read the responses of all these calls once more, and look for tokens, payment method IDs and the payer's contact data.
