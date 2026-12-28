@@ -1,0 +1,24 @@
+{
+  "name": "Plan a whole extension and stop for approval",
+  "skills": [
+    "abilities-plan"
+  ],
+  "query": "Make my WooCommerce payment gateway extension ready for AI agents. Cover everything a merchant does with it.",
+  "expected_behavior": [
+    "Step 1: Use the abilities-plan skill, and search every surface in its table, with a note for the surfaces where nothing was found",
+    "Step 2: List the abilities that WooCommerce and the extension already register, and compare each item with them",
+    "Step 3: Give each item exactly one decision, the lightest that does the job: hook, field, filter, setting, validator, callback, new ability, existing ability, already covered, or ask",
+    "Step 4: Read the oldest supported WooCommerce version from the plugin header, and when it is below 11.6, ask whether to keep it or raise it",
+    "Step 5: Show the plan with the requests that must work at the end, and end the turn without writing code",
+    "Step 6: After approval, build only the approved items, and test a refused refund in the provider's test mode"
+  ],
+  "success_criteria": [
+    "Actions that exist only in wp-admin, such as an order action, are in the plan",
+    "Rules that run only at checkout or in wp-admin are in the plan",
+    "Each field has the filters for the questions that a merchant asks about a whole list, such as which orders are not captured",
+    "No code is written before the developer approves the plan",
+    "Capturing a payment is a new ability, and the abilities-api-implement skill is named for it",
+    "Tokens, payment method IDs and the payer's contact data are marked as never shown",
+    "Nothing from Automattic\\WooCommerce\\Internal is used"
+  ]
+}

@@ -15,6 +15,20 @@ integration harness, open the PR.
 Hard handoff — this skill requires a valid audit doc and exits with an
 error if one cannot be found or parsed.
 
+## When to use
+
+An extension point in one of WooCommerce's own abilities does not fit:
+
+- An action with an effect outside the store, such as capturing a payment or buying a shipping label.
+- An object that only the extension has, such as a payout.
+- Data or a rule that agents need on WooCommerce versions below 11.6, where extension points are not available. Register such an ability only below 11.6, and delete it when the extension requires 11.6.
+
+## When not to use
+
+Nobody has decided yet what the extension needs: use the [`abilities-plan`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/abilities-plan) skill first.
+
+The data or the rule belongs to an object that WooCommerce already has abilities for, such as a product or an order. Use the [`extensible-abilities-implement`](https://github.com/woocommerce/agent-skills/tree/trunk/skills/extensible-abilities-implement) skill, which adds the extension's fields, filters and rules to WooCommerce's abilities. From 11.6 on, a separate ability would give agents two ways to change the same object.
+
 ## Relationship to the upstream skills
 
 The portable parts of this playbook live in **WordPress/agent-skills**:

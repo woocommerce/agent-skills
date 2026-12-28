@@ -21,12 +21,24 @@ Agent Skills solve this by giving AI assistants **expert-level WooCommerce-exten
 
 | Skill | What it teaches |
 |-------|-----------------|
-| **abilities-api-implement** | End-to-end implementation playbook for registering [WordPress Abilities API](https://github.com/WordPress/abilities-api) capabilities in a WooCommerce extension. Covers audit-precondition, Domain class shape, loader-only registrar, paginated output envelope, in-plugin contract tests, and the WC 10.9 dependency boundary. |
+| **abilities-api-implement** | Register an extension's own abilities, for what extension points can't do. End-to-end implementation playbook for registering [WordPress Abilities API](https://github.com/WordPress/abilities-api) capabilities in a WooCommerce extension. Covers audit-precondition, Domain class shape, loader-only registrar, paginated output envelope, in-plugin contract tests, and the WC 10.9 dependency boundary. |
+| **abilities-plan** | Decide what AI agents should be able to do with a WooCommerce extension. Lists everything a merchant does with it, picks the lightest way for each item, and stops for approval. Start here. |
+| **extensible-abilities-implement** | Add an extension's data, filters and rules to the abilities that WooCommerce already has. Use it where an ability of the extension's own would be redundant. For WooCommerce 11.6 and newer. |
 | **woocommerce-stale-pr-audit** | Evidence-backed review of a frozen WooCommerce pull-request cohort using a configurable inactivity threshold, current-trunk and linked-issue analysis, representative user-flow testing, proposed actions, and a private checklist report. |
 
 More skills will land as the repo grows.
 
 ## Quick Start
+
+### Install the abilities skills with an MCP connection (Claude Code)
+
+This installs `abilities-plan`, `extensible-abilities-implement` and `abilities-api-implement`, and connects Claude Code to a local test site so it can call the abilities:
+
+```bash
+claude plugin install woocommerce-abilities --marketplace woocommerce/agent-skills
+```
+
+Then run `/plugin` and enter the URL of the site, a user and an application password. `skills/extensible-abilities-implement/references/testing.md` says how to prepare the site, and how to connect other clients.
 
 ### Install globally for Claude Code
 
